@@ -1,118 +1,333 @@
-<div class="page">
-  <h1 class="page-title">Dashboard</h1>
+<div class="dash-main">
+
+  <!-- Welcome + toolbar -->
+  <div class="welcome-row">
+    <div class="welcome-section">
+      <h2 class="welcome-title">Welcome back{{ auth.user()?.name ? ', ' + auth.user()?.name : '' }}</h2>
+      <p class="welcome-sub">Platform overview — {{ today | date:'longDate' }}</p>
+      <div class="live-badge">
+        <span class="pulse-dot dot-success"></span>
+        Live — refreshes every 5s
+      </div>
+    </div>
+    <div class="toolbar">
+      <button class="header-action-btn" [class.active-btn]="showLogsViewer()" (click)="toggleLogsViewer()" title="Live Logs">Logs</button>
+      <button class="header-action-btn" [class.active-btn]="showRegionPanel()" (click)="toggleRegionPanel()" title="Regions">Regions</button>
+      <button class="header-action-btn" [class.active-btn]="showScalingPanel()" (click)="toggleScalingPanel()" title="Scaling">Scaling</button>
+    </div>
+  </div>
 
   @if (loading()) {
-    <div class="center-flex"><mat-progress-spinner mode="indeterminate" diameter="40" /></div>
+    <div class="center-flex"><div class="spinner"></div></div>
   } @else if (error()) {
-    <div class="error-banner">
-      <mat-icon>error_outline</mat-icon> {{ error() }}
-    </div>
-  } @else if (data(); as d) {
-    <h2 class="section-title">Tenants</h2>
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #eef2ff; color: #3b3bd9;">storefront</mat-icon>
-        <div>
-          <div class="kpi-label">Total</div>
-          <div class="kpi-value">{{ d.tenants.total | number }}</div>
+    <div class="alert-item alert-critical"><div class="alert-body"><div class="alert-left">
+      <div><h4 class="alert-title">Couldn't load metrics</h4><p class="alert-msg">{{ error() }}</p></div>
+    </div></div></div>
+  } @else if (metrics(); as m) {
+
+    <!-- METRICS GRID -->
+    <div class="metrics-grid">
+      @for (c of cards(); track c.label) {
+        <div class="metric-card">
+          <div class="metric-top">
+            <div>
+              <p class="metric-label">{{ c.label }}</p>
+              <h3 class="metric-value">{{ c.value }}</h3>
+            </div>
+            <div class="metric-icon" [style.background]="c.iconBg">
+              @switch (c.iconKey) {
+                @case ('users') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a4 4 0 00-5-3.87M9 20H4v-2a4 4 0 015-3.87m6 0a4 4 0 10-6 0m6 0H9"/></svg>
+                }
+                @case ('uptime') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                }
+                @case ('cpu') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1" stroke-width="2"/><path stroke-linecap="round" stroke-width="2" d="M9 9h6v6H9zM3 9h3M3 15h3M18 9h3M18 15h3M9 3v3M15 3v3M9 18v3M15 18v3"/></svg>
+                }
+                @case ('memory') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+                }
+                @case ('db') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12c0 1.657-4.03 3-9 3S3 13.657 3 12M21 19c0 1.657-4.03 3-9 3S3 20.657 3 19V5"/></svg>
+                }
+                @case ('api') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                }
+                @case ('error') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                }
+                @case ('revenue') {
+                  <svg class="icon-md" [style.color]="c.iconColor" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1"/></svg>
+                }
+              }
+            </div>
+          </div>
+          <div class="metric-footer">
+            @if (c.sub) { <span class="metric-foot-text">{{ c.sub }}</span> }
+            @if (c.progress !== null && c.progress !== undefined) {
+              <div class="progress-bar-bg" style="width:100%">
+                <div class="progress-bar-fill" [style.width.%]="c.progress" [style.background]="c.progressColor || '#2563EB'"></div>
+              </div>
+            }
+          </div>
         </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #dcfce7; color: #166534;">check_circle</mat-icon>
-        <div>
-          <div class="kpi-label">Active</div>
-          <div class="kpi-value">{{ d.tenants.active | number }}</div>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fee2e2; color: #991b1b;">pause_circle</mat-icon>
-        <div>
-          <div class="kpi-label">Suspended</div>
-          <div class="kpi-value">{{ d.tenants.suspended | number }}</div>
-        </div>
-      </div>
+      }
     </div>
 
-    <h2 class="section-title">Subscriptions</h2>
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #dcfce7; color: #166534;">verified</mat-icon>
-        <div>
-          <div class="kpi-label">Active</div>
-          <div class="kpi-value">{{ d.subscriptions.active | number }}</div>
+    <!-- REGION PANEL (N/A) -->
+    @if (showRegionPanel()) {
+      <div class="card-elevated">
+        <div class="section-header">
+          <div class="section-header-left">
+            <div>
+              <h3 class="section-title">Multi-Region Monitoring</h3>
+              <p class="section-sub">Real-time health across regions</p>
+            </div>
+          </div>
+          <span class="na-badge">N/A on current infrastructure</span>
+        </div>
+        <div class="region-grid">
+          @for (r of regions; track r.code) {
+            <div class="region-card">
+              <div class="region-header">
+                <span class="pulse-dot dot-success"></span>
+                <strong>{{ r.name }}</strong>
+                <span class="region-code">{{ r.code }}</span>
+              </div>
+              <p class="na-note">Single-node deployment — no multi-region telemetry available.</p>
+            </div>
+          }
         </div>
       </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fef3c7; color: #92400e;">hourglass_top</mat-icon>
-        <div>
-          <div class="kpi-label">Trial</div>
-          <div class="kpi-value">{{ d.subscriptions.trial | number }}</div>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #f3f4f6; color: #6b7280;">history_toggle_off</mat-icon>
-        <div>
-          <div class="kpi-label">Expired</div>
-          <div class="kpi-value">{{ d.subscriptions.expired | number }}</div>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fee2e2; color: #991b1b;">cancel</mat-icon>
-        <div>
-          <div class="kpi-label">Cancelled</div>
-          <div class="kpi-value">{{ d.subscriptions.cancelled | number }}</div>
-        </div>
-      </div>
-    </div>
+    }
 
-    <h2 class="section-title">Revenue</h2>
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #ecfeff; color: #155e75;">account_balance</mat-icon>
-        <div>
-          <div class="kpi-label">Total paid</div>
-          <div class="kpi-value">{{ d.revenue.totalPaid | currency:'INR':'symbol-narrow':'1.0-0' }}</div>
+    <!-- SCALING PANEL (N/A) -->
+    @if (showScalingPanel()) {
+      <div class="card-elevated">
+        <div class="section-header">
+          <div class="section-header-left">
+            <div>
+              <h3 class="section-title">Auto Scaling Control</h3>
+              <p class="section-sub">Instance counts and scaling policies</p>
+            </div>
+          </div>
+          <span class="na-badge">N/A on current infrastructure</span>
+        </div>
+        <div class="scaling-table">
+          <div class="scaling-header-row"><span>Service</span><span>Instances</span><span>Range</span><span>Scaling</span></div>
+          @for (svc of scalingServices; track svc.name) {
+            <div class="scaling-row">
+              <span class="scaling-name">{{ svc.name }}</span>
+              <span class="scaling-count"><strong>{{ svc.current }}</strong> running</span>
+              <span class="scaling-range">{{ svc.min }} – {{ svc.max }}</span>
+              <span class="na-note">No orchestrator</span>
+            </div>
+          }
         </div>
       </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #ecfeff; color: #155e75;">trending_up</mat-icon>
-        <div>
-          <div class="kpi-label">Last 30 days</div>
-          <div class="kpi-value">{{ d.revenue.last30Days | currency:'INR':'symbol-narrow':'1.0-0' }}</div>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fef3c7; color: #92400e;">payments</mat-icon>
-        <div>
-          <div class="kpi-label">MRR</div>
-          <div class="kpi-value">{{ d.revenue.mrr | currency:'INR':'symbol-narrow':'1.0-0' }}</div>
-        </div>
-      </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fef3c7; color: #92400e;">savings</mat-icon>
-        <div>
-          <div class="kpi-label">ARR</div>
-          <div class="kpi-value">{{ d.revenue.arr | currency:'INR':'symbol-narrow':'1.0-0' }}</div>
-        </div>
-      </div>
-    </div>
+    }
 
-    <h2 class="section-title">Activity (last 7 days)</h2>
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #dcfce7; color: #166534;">person_add</mat-icon>
-        <div>
-          <div class="kpi-label">New signups</div>
-          <div class="kpi-value">{{ d.activity.signupsLast7Days | number }}</div>
+    <!-- CONTENT GRID -->
+    <div class="content-grid">
+
+      <!-- LEFT -->
+      <div class="left-col">
+
+        <!-- Alerts -->
+        <div class="card-elevated">
+          <div class="section-header">
+            <div class="section-header-left">
+              <div class="section-icon bg-error-soft">
+                <svg class="icon-md color-error" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              </div>
+              <div>
+                <h3 class="section-title">System Alerts</h3>
+                <p class="section-sub">{{ m.alerts.length }} active</p>
+              </div>
+            </div>
+          </div>
+          <div class="alerts-list">
+            @for (alert of m.alerts; track alert.id) {
+              <div class="alert-item"
+                   [class.alert-critical]="alert.level === 'critical'"
+                   [class.alert-warning]="alert.level === 'warning'"
+                   [class.alert-info]="alert.level === 'info'">
+                <div class="alert-body">
+                  <div class="alert-left">
+                    <span class="status-pill"
+                          [class.status-error]="alert.level === 'critical'"
+                          [class.status-warning]="alert.level === 'warning'"
+                          [class.status-info]="alert.level === 'info'">
+                      {{ alert.level | titlecase }}
+                    </span>
+                    <div>
+                      <h4 class="alert-title">{{ alert.title }}</h4>
+                      <p class="alert-msg">{{ alert.message }}</p>
+                    </div>
+                  </div>
+                  <button class="close-btn" (click)="dismissAlert(alert.id)">✕</button>
+                </div>
+                <div class="alert-actions">
+                  <span class="alert-time">{{ alert.timestamp | date:'medium' }}</span>
+                </div>
+              </div>
+            } @empty {
+              <div class="no-alerts">
+                <svg class="icon-lg color-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <p>All clear — no active alerts</p>
+              </div>
+            }
+          </div>
         </div>
+
+        <!-- API Response chart -->
+        <div class="card-elevated">
+          <div class="section-header">
+            <div>
+              <h3 class="section-title">API Response Time</h3>
+              <p class="section-sub">Recent request latency (avg per bucket)</p>
+            </div>
+          </div>
+          @if (chart(); as ch) {
+            <div class="chart-container">
+              <svg class="chart-svg" viewBox="0 0 800 200" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="chartGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#2563EB" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#2563EB" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <line x1="0" y1="50" x2="800" y2="50" stroke="#334155" stroke-opacity="0.15"/>
+                <line x1="0" y1="100" x2="800" y2="100" stroke="#334155" stroke-opacity="0.15"/>
+                <line x1="0" y1="150" x2="800" y2="150" stroke="#334155" stroke-opacity="0.15"/>
+                <path [attr.d]="ch.area" fill="url(#chartGrad)"/>
+                <path [attr.d]="ch.line" fill="none" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                @for (p of ch.pts; track $index) {
+                  <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" fill="#2563EB"/>
+                }
+              </svg>
+            </div>
+          } @else {
+            <p class="na-note">Not enough request samples yet — interact with the app to populate.</p>
+          }
+          <div class="perf-stats">
+            <div class="perf-stat"><p class="perf-label">Average</p><p class="perf-value">{{ m.apiAvgMs | number:'1.0-0' }}ms</p></div>
+            <div class="perf-stat"><p class="perf-label">p99</p><p class="perf-value">{{ m.apiP99Ms | number:'1.0-0' }}ms</p></div>
+            <div class="perf-stat"><p class="perf-label">Error Rate</p><p class="perf-value" [class.color-success]="m.errorRatePercent <= 5">{{ m.errorRatePercent | number:'1.0-2' }}%</p></div>
+          </div>
+        </div>
+
+        <!-- Live Logs -->
+        @if (showLogsViewer()) {
+          <div class="card-elevated">
+            <div class="section-header">
+              <div class="section-header-left">
+                <div>
+                  <h3 class="section-title">Live Logs</h3>
+                  <p class="section-sub">{{ filteredLogs().length }} entries</p>
+                </div>
+              </div>
+              <div class="log-header-actions">
+                <div class="log-filters">
+                  @for (f of logFilters; track f) {
+                    <button class="log-filter-btn"
+                            [class.log-filter-active]="activeLogFilter() === f"
+                            [class.log-filter-error]="f === 'ERROR'"
+                            [class.log-filter-warn]="f === 'WARN'"
+                            (click)="setLogFilter(f)">{{ f }}</button>
+                  }
+                </div>
+                <button class="btn-export" (click)="exportLogs()">Export</button>
+              </div>
+            </div>
+            <div class="log-stream">
+              @for (log of filteredLogs(); track $index) {
+                <div class="log-entry" [ngClass]="getLogLevelClass(log.level)">
+                  <span class="log-time">{{ log.time | date:'HH:mm:ss' }}</span>
+                  <span class="log-badge" [ngClass]="badgeClass(log.level)">{{ log.level }}</span>
+                  <span class="log-service">{{ log.service }}</span>
+                  <span class="log-msg">{{ log.message }}</span>
+                </div>
+              } @empty {
+                <div class="log-entry"><span class="log-msg">No log entries captured yet.</span></div>
+              }
+            </div>
+          </div>
+        }
+
       </div>
-      <div class="kpi-card">
-        <mat-icon class="kpi-icon" style="background: #fee2e2; color: #991b1b;">block</mat-icon>
-        <div>
-          <div class="kpi-label">Suspensions</div>
-          <div class="kpi-value">{{ d.activity.suspensionsLast7Days | number }}</div>
+
+      <!-- RIGHT -->
+      <div class="right-col">
+
+        <!-- Controls -->
+        <div class="card-elevated">
+          <div class="section-header-inline">
+            <div class="section-icon bg-error-soft">
+              <svg class="icon-md color-error" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <div>
+              <h3 class="section-title">Controls</h3>
+              <p class="section-sub-xs">Operational toggles</p>
+            </div>
+          </div>
+          <div class="control-btns">
+            @if (isSuperAdmin()) {
+              <button class="ctrl-btn" [class.ctrl-btn-warning]="!m.maintenanceMode" [class.ctrl-btn-error]="m.maintenanceMode" (click)="toggleMaintenance()">
+                {{ m.maintenanceMode ? 'Disable Maintenance Mode' : 'Enable Maintenance Mode' }}
+              </button>
+            } @else {
+              <button class="ctrl-btn ctrl-btn-ghost" disabled>Maintenance Mode (SUPER_ADMIN only)</button>
+            }
+            <button class="ctrl-btn ctrl-btn-ghost" disabled title="Not available on current infrastructure">Restart Services — N/A</button>
+            <button class="ctrl-btn ctrl-btn-ghost" disabled title="Not available on current infrastructure">Clear CDN Cache — N/A</button>
+          </div>
         </div>
+
+        <!-- Service Status -->
+        <div class="card-elevated">
+          <div class="section-header-inline">
+            <div class="section-icon bg-success-soft">
+              <svg class="icon-md color-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
+            </div>
+            <div>
+              <h3 class="section-title">Service Status</h3>
+              <p class="section-sub-xs">{{ m.services.length }} services monitored</p>
+            </div>
+          </div>
+          <div class="services-list">
+            @for (svc of m.services; track svc.name) {
+              <div class="service-row">
+                <div class="service-left">
+                  <span class="pulse-dot" [ngClass]="serviceDotClass(svc.status)"></span>
+                  <span class="service-name">{{ svc.name }}</span>
+                </div>
+                <div class="service-right">
+                  <span class="service-latency">{{ svc.detail }}</span>
+                  <span class="service-uptime"
+                        [class.color-success]="svc.status === 'success'"
+                        [class.color-warning]="svc.status === 'warning'"
+                        [class.color-error]="svc.status === 'error'">{{ svc.latency }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- Quick Access -->
+        <div class="card-elevated">
+          <h3 class="section-title mb-4">Quick Access</h3>
+          <div class="quick-grid">
+            <a routerLink="/tenants" class="quick-tile"><span class="quick-label">Tenants</span></a>
+            <a routerLink="/users" class="quick-tile"><span class="quick-label">Users</span></a>
+            <a routerLink="/plans" class="quick-tile"><span class="quick-label">Plans</span></a>
+            <a routerLink="/audit" class="quick-tile"><span class="quick-label">Audit log</span></a>
+          </div>
+        </div>
+
       </div>
     </div>
   }
+
 </div>

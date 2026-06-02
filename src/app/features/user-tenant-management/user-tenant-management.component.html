@@ -1,0 +1,513 @@
+<div class="utm-page">
+
+  <!-- ── Page heading ──────────────────────────────────────── -->
+  <div class="welcome-section">
+    <div>
+      <h2 class="welcome-title">User &amp; Tenant Management</h2>
+      <p class="welcome-sub">
+        Manage all tenants, roles, subscriptions and security — {{ today | date: 'mediumDate' }}
+      </p>
+    </div>
+    @if (!canWrite()) {
+      <span class="readonly-pill">Read-only — actions disabled for your role</span>
+    }
+  </div>
+
+  <!-- ── Summary stat cards (real data) ────────────────────── -->
+  @if (summaryCards().length) {
+    <div class="stats-grid">
+      @for (s of summaryCards(); track s.label) {
+        <div class="stat-card">
+          <div class="stat-top">
+            <div>
+              <p class="stat-label">{{ s.label }}</p>
+              <h3 class="stat-value">{{ s.value | number }}</h3>
+              <p class="stat-sub">{{ s.sub }}</p>
+            </div>
+            <div class="stat-icon" [style.background]="s.iconBg">
+              <span class="stat-dot" [style.background]="s.iconColor"></span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ── Suspicious banner (only when a real source flags rows) -->
+  @if (suspiciousTenants().length > 0) {
+    <div class="suspicious-banner">
+      <div class="susp-left">
+        <span class="warn-glyph">⚑</span>
+        <span>
+          <strong>{{ suspiciousTenants().length }} tenants</strong> flagged for suspicious activity
+        </span>
+      </div>
+      <button class="btn-ghost-sm" (click)="setStatusFilter('SUSPENDED')">Review</button>
+    </div>
+  }
+
+  <!-- ── Search & filters ──────────────────────────────────── -->
+  <div class="filters-bar card-elevated">
+    <div class="search-box">
+      <input
+        type="text"
+        class="search-input"
+        placeholder="Search by name, email or restaurant…"
+        [(ngModel)]="searchQuery"
+        (ngModelChange)="onSearchChange()" />
+      @if (searchQuery) {
+        <button class="clear-btn" (click)="searchQuery = ''; reload()">✕</button>
+      }
+    </div>
+
+    <div class="filter-chips">
+      <span class="filter-label">Status:</span>
+      @for (f of statusFilters; track f) {
+        <button
+          class="chip-btn"
+          [class.chip-active]="activeStatusFilter === f"
+          (click)="setStatusFilter(f)">
+          {{ f === 'ALL' ? 'All' : (f | titlecase) }}
+        </button>
+      }
+    </div>
+
+    <div class="filter-chips">
+      <span class="filter-label">Plan:</span>
+      @for (p of planFilters; track p) {
+        <button
+          class="chip-btn"
+          [class.chip-active]="activePlanFilter === p"
+          (click)="setPlanFilter(p)">
+          {{ p }}
+        </button>
+      }
+    </div>
+
+    <div class="filter-result">
+      <span class="result-count">{{ tenants().length }} tenants</span>
+    </div>
+  </div>
+
+  <!-- ── Tenant table ──────────────────────────────────────── -->
+  <div class="card-elevated table-card">
+    <div class="table-header-row">
+      <h3 class="section-title">All Tenants</h3>
+    </div>
+
+    @if (error()) {
+      <div class="table-error">{{ error() }}</div>
+    }
+
+    <div class="table-scroll">
+      <table class="utm-table">
+        <thead>
+          <tr>
+            <th>Tenant / Restaurant</th>
+            <th>Plan</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Activity</th>
+            <th>Last Active</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (loading()) {
+            <tr><td colspan="7" class="empty-state">Loading tenants…</td></tr>
+          } @else {
+            @for (t of tenants(); track t.id) {
+              <tr
+                [class.row-suspicious]="t.activityLevel === 'suspicious'"
+                [class.row-deleted]="t.status === 'DELETED'">
+                <td class="td-tenant">
+                  <div class="tenant-cell">
+                    <div class="tenant-avatar">{{ initial(t.name) }}</div>
+                    <div>
+                      <p class="tenant-name">{{ t.name }}</p>
+                      <p class="tenant-email">{{ t.email || '—' }}</p>
+                      <p class="tenant-restaurant">{{ t.restaurantName || '—' }}</p>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="plan-badge" [ngClass]="getPlanClass(t.plan)">{{ t.plan || 'N/A' }}</span>
+                </td>
+                <td><span class="role-tag">{{ t.role || '—' }}</span></td>
+                <td>
+                  <span class="status-pill" [ngClass]="getStatusClass(t.status)">
+                    <span
+                      class="pulse-dot"
+                      [class.dot-success]="t.status === 'ACTIVE'"
+                      [class.dot-warning]="t.status === 'SUSPENDED' || t.status === 'PENDING'"
+                      [class.dot-error]="t.status === 'DELETED'"></span>
+                    {{ t.status | titlecase }}
+                  </span>
+                </td>
+                <td>
+                  <div class="activity-cell">
+                    <span class="pulse-dot" [ngClass]="getActivityClass(t.activityLevel)"></span>
+                    <span
+                      [class.color-warning]="t.activityLevel === 'suspicious'"
+                      [class.color-error]="t.activityLevel === 'blocked'">
+                      {{ t.activityLevel | titlecase }}
+                    </span>
+                    @if (t.suspiciousFlags > 0) {
+                      <span class="flag-badge">⚑ {{ t.suspiciousFlags }}</span>
+                    }
+                  </div>
+                </td>
+                <td class="td-date">{{ t.lastActive ? (t.lastActive | date: 'short') : '—' }}</td>
+                <td class="td-actions">
+                  <button class="action-icon-btn btn-view" title="View Details" (click)="openDetails(t)">👁</button>
+                  <button
+                    class="action-icon-btn btn-role"
+                    title="Change Role"
+                    [disabled]="!canWrite()"
+                    (click)="openModal('role', t)">⚙</button>
+                  <button
+                    class="action-icon-btn"
+                    [class.btn-suspend]="t.status !== 'SUSPENDED'"
+                    [class.btn-activate]="t.status === 'SUSPENDED'"
+                    [title]="t.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend'"
+                    [disabled]="!canWrite()"
+                    (click)="openModal('suspend', t)">⊘</button>
+                  <button
+                    class="action-icon-btn btn-logout"
+                    title="Force Logout"
+                    [disabled]="!canWrite()"
+                    (click)="openModal('forceLogout', t)">⎋</button>
+                  <button
+                    class="action-icon-btn btn-reset"
+                    title="Reset Password"
+                    [disabled]="!canWrite()"
+                    (click)="openModal('reset', t)">🔑</button>
+                  <!-- Impersonate: no backend support — badged N/A, disabled -->
+                  <button
+                    class="action-icon-btn btn-impersonate na"
+                    title="Login as Tenant — N/A (not yet supported)"
+                    disabled>🧑</button>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="7" class="empty-state">
+                  <div class="empty-inner">
+                    <p>No tenants match your filters</p>
+                    <button class="btn-ghost-sm" (click)="clearFilters()">Clear Filters</button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Detail side panel ══════════════════════════════════════ -->
+@if (showDetailsPanel()) {
+  <div class="detail-overlay" (click)="closeDetails()"></div>
+  <aside class="detail-panel">
+    @let d = selectedDetail();
+    <div class="panel-hdr">
+      <div class="panel-tenant-info">
+        <div class="panel-avatar">{{ initial(d?.name) }}</div>
+        <div>
+          <h3 class="panel-name">{{ d?.name || 'Loading…' }}</h3>
+          <p class="panel-restaurant">{{ d?.restaurantName || '—' }}</p>
+          @if (d?.plan) {
+            <span class="plan-badge" [ngClass]="getPlanClass(d?.plan ?? null)">{{ d?.plan }}</span>
+          }
+        </div>
+      </div>
+      <button class="close-panel-btn" (click)="closeDetails()">✕</button>
+    </div>
+
+    <div class="panel-tabs">
+      @for (tab of ['overview', 'subscription', 'activity', 'analytics']; track tab) {
+        <button
+          class="panel-tab"
+          [class.panel-tab-active]="activeTab === tab"
+          (click)="setDetailTab($any(tab))">
+          {{ tab | titlecase }}
+        </button>
+      }
+    </div>
+
+    @if (detailLoading()) {
+      <div class="panel-body"><p class="muted">Loading details…</p></div>
+    } @else if (d) {
+
+      <!-- Overview -->
+      @if (activeTab === 'overview') {
+        <div class="panel-body">
+          <div class="panel-section">
+            <h4 class="ps-title">Contact Details</h4>
+            <div class="info-rows">
+              <div class="info-row"><span>Email</span><strong>{{ d.email || '—' }}</strong></div>
+              <div class="info-row"><span>Phone</span><strong>{{ d.phone || '—' }}</strong></div>
+              <div class="info-row"><span>Joined</span><strong>{{ d.joinDate ? (d.joinDate | date: 'mediumDate') : '—' }}</strong></div>
+              <div class="info-row">
+                <span>Status</span>
+                <span class="status-pill" [ngClass]="getStatusClass(d.status)">{{ d.status | titlecase }}</span>
+              </div>
+              <div class="info-row"><span>Role</span><span class="role-tag">{{ d.role || '—' }}</span></div>
+            </div>
+          </div>
+
+          <div class="panel-section">
+            <h4 class="ps-title">Quick Actions</h4>
+            <div class="quick-action-grid">
+              <button class="qa-btn qa-role" [disabled]="!canWrite()" (click)="closeDetails(); openModal('role', d)">Change Role</button>
+              <button class="qa-btn qa-suspend" [disabled]="!canWrite()" (click)="closeDetails(); openModal('suspend', d)">
+                {{ d.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend' }}
+              </button>
+              <button class="qa-btn qa-logout" [disabled]="!canWrite()" (click)="closeDetails(); openModal('forceLogout', d)">Force Logout</button>
+              <button class="qa-btn qa-reset" [disabled]="!canWrite()" (click)="closeDetails(); openModal('reset', d)">Reset Password</button>
+              <button class="qa-btn qa-impersonate na" disabled title="N/A — not yet supported">Login as Tenant (N/A)</button>
+              <button class="qa-btn qa-delete" [disabled]="!canWrite()" (click)="closeDetails(); openModal('delete', d)">Delete User</button>
+            </div>
+          </div>
+
+          @if (d.suspiciousFlags > 0) {
+            <div class="panel-section warn-section">
+              <h4 class="ps-title color-warning">⚑ Suspicious Activity Detected</h4>
+              <p class="warn-text">
+                {{ d.suspiciousFlags }} suspicious events flagged. Activity level:
+                <strong>{{ d.activityLevel | titlecase }}</strong>
+              </p>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Subscription -->
+      @if (activeTab === 'subscription') {
+        <div class="panel-body">
+          <div class="panel-section">
+            <h4 class="ps-title">Subscription Plan</h4>
+            @if (d.subscription) {
+              <div class="sub-plan-card" [ngClass]="getPlanClass(d.subscription.plan)">
+                <div class="sub-plan-header">
+                  <span class="sub-plan-name">{{ d.subscription.plan || '—' }}</span>
+                  <span class="sub-plan-status">{{ (d.subscription.status || '—') | titlecase }}</span>
+                </div>
+                <p class="sub-amount">{{ d.subscription.amount || '—' }}</p>
+                <p class="sub-cycle">{{ d.subscription.billingCycle || '—' }}</p>
+              </div>
+              <div class="info-rows mt-8">
+                <div class="info-row"><span>Start Date</span><strong>{{ d.subscription.startDate ? (d.subscription.startDate | date: 'mediumDate') : '—' }}</strong></div>
+                <div class="info-row"><span>Next Renewal</span><strong>{{ d.subscription.nextRenewal ? (d.subscription.nextRenewal | date: 'mediumDate') : '—' }}</strong></div>
+              </div>
+            } @else {
+              <p class="muted">No subscription on record.</p>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Activity -->
+      @if (activeTab === 'activity') {
+        <div class="panel-body">
+          <div class="panel-section">
+            <h4 class="ps-title">Activity History</h4>
+            @if (d.activity.length) {
+              <div class="activity-log-list">
+                @for (log of d.activity; track log.id) {
+                  <div class="log-entry" [ngClass]="getLogClass(log.status)">
+                    <div class="log-left">
+                      <span class="log-time">{{ log.timestamp ? (log.timestamp | date: 'short') : '—' }}</span>
+                      <span class="log-action">{{ log.action }}</span>
+                    </div>
+                    <div class="log-right">
+                      <span class="log-ip">{{ log.ip || '—' }}</span>
+                      <span class="log-device">{{ log.device || '—' }}</span>
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="muted">No activity records available.</p>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Analytics / Usage -->
+      @if (activeTab === 'analytics') {
+        @let u = selectedUsage();
+        <div class="panel-body">
+          <div class="panel-section">
+            <h4 class="ps-title">Usage Analytics</h4>
+            <div class="analytics-grid">
+              <div class="anl-card">
+                <p class="anl-label">Orders / Month</p>
+                <p class="anl-value">{{ u?.ordersThisMonth != null ? (u!.ordersThisMonth | number) : 'N/A' }}</p>
+              </div>
+              <div class="anl-card">
+                <p class="anl-label">Active Staff</p>
+                <p class="anl-value">{{ u?.activeStaff != null ? (u!.activeStaff | number) : 'N/A' }}</p>
+              </div>
+              <div class="anl-card">
+                <p class="anl-label">API Calls Today</p>
+                <p class="anl-value na-value">N/A</p>
+              </div>
+              <div class="anl-card">
+                <p class="anl-label">Logins (30d)</p>
+                <p class="anl-value">{{ u?.loginCount30d != null ? (u!.loginCount30d | number) : 'N/A' }}</p>
+              </div>
+            </div>
+
+            <!-- Storage: no real source -> N/A -->
+            <div class="usage-bar-row">
+              <div class="usage-bar-label"><span>Storage</span><span class="na-badge">N/A</span></div>
+              <div class="progress-bar-bg"><div class="progress-bar-fill na-fill" style="width: 0%"></div></div>
+            </div>
+
+            <!-- Active staff vs total staff rows (real); not a licensed seat quota. -->
+            <div class="usage-bar-row">
+              <div class="usage-bar-label">
+                <span>Staff (active / total)</span>
+                @if (staffPercent(u) != null) {
+                  <span>{{ u?.activeStaff }} / {{ u?.maxStaff }}</span>
+                } @else {
+                  <span class="na-badge">N/A</span>
+                }
+              </div>
+              <div class="progress-bar-bg">
+                <div class="progress-bar-fill" [style.width.%]="staffPercent(u) ?? 0"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    }
+  </aside>
+}
+
+<!-- ══ Modals ══════════════════════════════════════════════════ -->
+@if (modal()) {
+  @let t = modalTenant();
+  <div class="modal-overlay" (click)="closeModal()"></div>
+
+  <!-- Change Role -->
+  @if (modal() === 'role' && t) {
+    <div class="modal-box">
+      <div class="modal-hdr"><h3>Change Role</h3><button class="close-panel-btn" (click)="closeModal()">✕</button></div>
+      <div class="modal-body">
+        <p class="modal-desc">Changing role for <strong>{{ t.name }}</strong> ({{ t.restaurantName || '—' }})</p>
+        <div class="form-group">
+          <label class="form-label">Select New Role</label>
+          <select class="form-select" [(ngModel)]="newRole">
+            @for (r of roleOptions; track r) {
+              <option [value]="r">{{ r }}</option>
+            }
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Reason (optional)</label>
+          <input class="form-input" [(ngModel)]="reasonText" placeholder="Reason for this change…" />
+        </div>
+        @if (actionResult()) { <div class="result-box">{{ actionResult() }}</div> }
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeModal()">Cancel</button>
+        <button class="btn-primary" [disabled]="actionBusy()" (click)="confirmRoleChange()">
+          {{ actionBusy() ? 'Saving…' : 'Confirm' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Reset Password -->
+  @if (modal() === 'reset' && t) {
+    <div class="modal-box">
+      <div class="modal-hdr"><h3>Reset Password</h3><button class="close-panel-btn" (click)="closeModal()">✕</button></div>
+      <div class="modal-body">
+        <p class="modal-desc">Reset the password for <strong>{{ t.email || t.name }}</strong>.</p>
+        <div class="warn-box">This immediately invalidates their current password.</div>
+        @if (actionResult()) { <div class="result-box">{{ actionResult() }}</div> }
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeModal()">Close</button>
+        <button class="btn-warning" [disabled]="actionBusy()" (click)="confirmReset()">
+          {{ actionBusy() ? 'Working…' : 'Reset Password' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Force Logout -->
+  @if (modal() === 'forceLogout' && t) {
+    <div class="modal-box">
+      <div class="modal-hdr"><h3>Force Logout</h3><button class="close-panel-btn" (click)="closeModal()">✕</button></div>
+      <div class="modal-body">
+        <p class="modal-desc">Revoke all active sessions for <strong>{{ t.name }}</strong>?</p>
+        <div class="form-group">
+          <label class="form-label">Reason (optional)</label>
+          <input class="form-input" [(ngModel)]="reasonText" placeholder="Reason…" />
+        </div>
+        @if (actionResult()) { <div class="result-box">{{ actionResult() }}</div> }
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeModal()">Close</button>
+        <button class="btn-warning" [disabled]="actionBusy()" (click)="confirmForceLogout()">
+          {{ actionBusy() ? 'Working…' : 'Force Logout' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Suspend / Reactivate -->
+  @if (modal() === 'suspend' && t) {
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>{{ t.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend' }} User</h3>
+        <button class="close-panel-btn" (click)="closeModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          {{ t.status === 'SUSPENDED' ? 'Restore access for' : 'Suspend and block access for' }}
+          <strong>{{ t.name }}</strong>?
+        </p>
+        <div class="form-group">
+          <label class="form-label">Reason</label>
+          <input class="form-input" [(ngModel)]="reasonText" placeholder="Reason for this action…" />
+        </div>
+        @if (actionResult()) { <div class="result-box">{{ actionResult() }}</div> }
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeModal()">Cancel</button>
+        <button class="btn-warning" [disabled]="actionBusy()" (click)="confirmSuspend()">
+          {{ actionBusy() ? 'Working…' : (t.status === 'SUSPENDED' ? 'Reactivate' : 'Suspend') }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Delete (soft) -->
+  @if (modal() === 'delete' && t) {
+    <div class="modal-box">
+      <div class="modal-hdr"><h3>Delete User</h3><button class="close-panel-btn" (click)="closeModal()">✕</button></div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Soft-delete <strong>{{ t.name }}</strong>? The account is disabled — KOS data is never hard-deleted.
+        </p>
+        <div class="form-group">
+          <label class="form-label">Reason</label>
+          <input class="form-input" [(ngModel)]="reasonText" placeholder="Reason…" />
+        </div>
+        <div class="warn-box warn-box-red">This disables the account and blocks all access.</div>
+        @if (actionResult()) { <div class="result-box">{{ actionResult() }}</div> }
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeModal()">Cancel</button>
+        <button class="btn-danger" [disabled]="actionBusy()" (click)="confirmDelete()">
+          {{ actionBusy() ? 'Working…' : 'Delete User' }}
+        </button>
+      </div>
+    </div>
+  }
+}

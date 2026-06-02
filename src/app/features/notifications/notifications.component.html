@@ -1,0 +1,471 @@
+<div class="notif-main">
+
+  <!-- Welcome -->
+  <div class="welcome-row">
+    <div>
+      <h2 class="welcome-title">Notifications</h2>
+      <p class="welcome-sub">Broadcast, Email, Push and Maintenance alerts — recorded as real platform records</p>
+    </div>
+    <div class="src-pill" title="This platform has no email/push/SMS gateway; sending persists a real, queryable record but does not deliver to external channels.">
+      Records-only — no delivery provider integrated
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert-banner">
+      <strong>Couldn't load notification data.</strong> {{ error() }}
+    </div>
+  }
+
+  @if (actionMessage(); as msg) {
+    <div class="action-banner">{{ msg }}</div>
+  }
+
+  <!-- Summary stat cards (REAL counts of stored notification records) -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="sc-left">
+        <p class="sc-label">Total Recorded</p>
+        <h3 class="sc-value">{{ totalNotifications() }}</h3>
+        <p class="sc-sub">All notification records</p>
+      </div>
+      <div class="sc-icon" style="background:#EFF6FF;color:#2563EB">
+        <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-left">
+        <p class="sc-label">Sent</p>
+        <h3 class="sc-value">{{ totalSent() }}</h3>
+        <p class="sc-sub">Marked sent (recorded)</p>
+      </div>
+      <div class="sc-icon" style="background:#F0FDF4;color:#16A34A">
+        <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-left">
+        <p class="sc-label">Scheduled</p>
+        <h3 class="sc-value">{{ totalScheduled() }}</h3>
+        <p class="sc-sub">Future-dated records</p>
+      </div>
+      <div class="sc-icon" style="background:#F5F3FF;color:#7C3AED">
+        <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="sc-left">
+        <p class="sc-label">Failed</p>
+        <h3 class="sc-value">{{ totalFailed() }}</h3>
+        <p class="sc-sub">Recorded failures</p>
+      </div>
+      <div class="sc-icon" style="background:#FFF1F2;color:#E11D48">
+        <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab Nav -->
+  <div class="tab-nav card-elevated">
+    <button class="tab-btn" [class.tab-active]="activeTab() === 'compose'" (click)="setTab('compose')">Compose</button>
+    <button class="tab-btn" [class.tab-active]="activeTab() === 'history'" (click)="setTab('history')">History</button>
+    <button class="tab-btn" [class.tab-active]="activeTab() === 'analytics'" (click)="setTab('analytics')">Analytics</button>
+    <button class="tab-btn" [class.tab-active]="activeTab() === 'maintenance'" (click)="setTab('maintenance')">Maintenance Alert</button>
+  </div>
+
+  <!-- ════════════════ TAB: COMPOSE ════════════════ -->
+  @if (activeTab() === 'compose') {
+    <div class="tab-content">
+      <div class="compose-layout">
+
+        <!-- Left: Compose Form -->
+        <div class="card-elevated compose-card">
+          <h4 class="section-title">Compose Notification</h4>
+
+          @if (!canManage()) {
+            <div class="ro-note">Composing requires SUPER_ADMIN or SUPPORT_ADMIN. You have read-only access.</div>
+          }
+
+          <!-- Channel Selector -->
+          <div class="channel-row">
+            <button class="channel-btn" [class.channel-active]="composeType() === 'broadcast'"
+                    [disabled]="!canManage()" (click)="composeType.set('broadcast')">
+              <span class="ch-emoji">📢</span><span class="ch-label">Broadcast</span>
+            </button>
+            <button class="channel-btn" [class.channel-active]="composeType() === 'email'"
+                    [disabled]="!canManage()" (click)="composeType.set('email')">
+              <span class="ch-emoji">📧</span><span class="ch-label">Email</span>
+            </button>
+            <button class="channel-btn" [class.channel-active]="composeType() === 'push'"
+                    [disabled]="!canManage()" (click)="composeType.set('push')">
+              <span class="ch-emoji">🔔</span><span class="ch-label">Push</span>
+            </button>
+          </div>
+
+          <!-- Title -->
+          <div class="form-group">
+            <label class="form-label">Title / Subject</label>
+            <input type="text" class="form-input" [disabled]="!canManage()"
+                   [ngModel]="composeTitle()" (ngModelChange)="composeTitle.set($event)"
+                   placeholder="Enter notification title…"/>
+          </div>
+
+          <!-- Message -->
+          <div class="form-group">
+            <label class="form-label">Message</label>
+            <textarea class="form-textarea" rows="4" [disabled]="!canManage()"
+                      [ngModel]="composeMessage()" (ngModelChange)="composeMessage.set($event)"
+                      placeholder="Write your message here…"></textarea>
+          </div>
+
+          <!-- Audience + Urgency -->
+          <div class="form-grid-2">
+            <div class="form-group">
+              <label class="form-label">Audience <span class="label-hint">(real tenant/subscriber counts)</span></label>
+              <select class="form-select" [disabled]="!canManage()"
+                      [ngModel]="composeAudience()" (ngModelChange)="composeAudience.set($event)">
+                @for (a of audiences(); track a.value) {
+                  <option [value]="a.value">{{ a.label }} ({{ a.count }})</option>
+                }
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Urgency</label>
+              <select class="form-select" [disabled]="!canManage()"
+                      [ngModel]="composeUrgency()" (ngModelChange)="composeUrgency.set($event)">
+                <option value="normal">🔵 Normal</option>
+                <option value="high">🟠 High</option>
+                <option value="critical">🔴 Critical</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Schedule -->
+          <div class="form-group">
+            <label class="form-label">
+              Schedule Send <span class="label-hint">(leave blank to record as sent now)</span>
+            </label>
+            <input type="datetime-local" class="form-input" [disabled]="!canManage()"
+                   [ngModel]="composeSchedule()" (ngModelChange)="composeSchedule.set($event)"/>
+          </div>
+
+          <!-- Live Preview -->
+          @if (composeTitle() || composeMessage()) {
+            <div class="preview-box">
+              <p class="preview-label">Live Preview</p>
+              <div class="preview-notif">
+                <span class="preview-emoji">
+                  {{ composeType() === 'email' ? '📧' : composeType() === 'push' ? '🔔' : '📢' }}
+                </span>
+                <div>
+                  <p class="preview-title">{{ composeTitle() || '(No title)' }}</p>
+                  <p class="preview-msg">{{ composeMessage() || '(No message)' }}</p>
+                </div>
+                <span class="preview-urgency"
+                      [class.urg-normal]="composeUrgency()==='normal'"
+                      [class.urg-high]="composeUrgency()==='high'"
+                      [class.urg-critical]="composeUrgency()==='critical'">
+                  {{ composeUrgency() | titlecase }}
+                </span>
+              </div>
+              <p class="preview-recipients">Will record against {{ selectedAudienceCount() }} recipient(s).</p>
+            </div>
+          }
+
+          <!-- Honesty note -->
+          <div class="honesty-note">
+            Recording a notification persists a real, queryable record. It does <strong>not</strong> deliver to email,
+            push or SMS — this platform has no delivery provider integrated.
+          </div>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button class="btn-primary"
+                    [disabled]="!canManage() || !composeTitle() || !composeMessage() || actionInProgress()"
+                    (click)="submitCompose()">
+              {{ composeSchedule() ? '🕐  Schedule' : '📤  Record &amp; Send' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Recent Activity -->
+        <div class="compose-side">
+          <div class="card-elevated">
+            <h5 class="side-title">Recent Activity</h5>
+            <div class="recent-list">
+              @for (n of history().slice(0, 6); track n.id) {
+                <div class="recent-item">
+                  <span class="ri-emoji">
+                    {{ n.type === 'email' ? '📧' : n.type === 'push' ? '🔔' : n.type === 'maintenance' ? '🔧' : '📢' }}
+                  </span>
+                  <div class="ri-body">
+                    <p class="ri-title">{{ n.title }}</p>
+                    <p class="ri-meta">{{ n.recipients }} recipients</p>
+                    <p class="ri-time">{{ n.sentAt || n.scheduledAt || n.createdAt || '—' }}</p>
+                  </div>
+                  <span class="notif-status-pill" [ngClass]="'ns-' + n.status">{{ n.status | titlecase }}</span>
+                </div>
+              } @empty {
+                <p class="empty-note">No notifications recorded yet.</p>
+              }
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: HISTORY ════════════════ -->
+  @if (activeTab() === 'history') {
+    <div class="tab-content">
+      <div class="card-elevated table-card">
+        <div class="table-top-row">
+          <h4 class="section-title">Notification History</h4>
+          <span class="hist-count">{{ history().length }} records</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Channel</th>
+                <th>Title</th>
+                <th>Audience</th>
+                <th>Recipients</th>
+                <th>Sent / Scheduled</th>
+                <th>Open %</th>
+                <th>Click %</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (n of history(); track n.id) {
+                <tr>
+                  <td>
+                    <span class="type-chip" [ngClass]="'tc-' + n.type">
+                      {{ n.type === 'email' ? '📧' : n.type === 'push' ? '🔔' : n.type === 'maintenance' ? '🔧' : '📢' }}
+                      {{ n.type | titlecase }}
+                    </span>
+                  </td>
+                  <td class="td-title"><strong>{{ n.title }}</strong></td>
+                  <td class="td-audience">{{ n.audience || '—' }}</td>
+                  <td class="td-mono">{{ n.recipients }}</td>
+                  <td class="td-mono">{{ n.sentAt || n.scheduledAt || '—' }}</td>
+                  <!-- No delivery provider -> open/click are always N/A, never fabricated. -->
+                  <td><span class="td-na" title="No delivery provider integrated">N/A</span></td>
+                  <td><span class="td-na" title="No delivery provider integrated">N/A</span></td>
+                  <td><span class="notif-status-pill" [ngClass]="'ns-' + n.status">{{ n.status | titlecase }}</span></td>
+                </tr>
+              } @empty {
+                <tr><td colspan="8" class="empty-cell">No notifications recorded yet.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <p class="table-foot-note">
+          Open % and Click % are <strong>N/A</strong> — no email/push delivery provider is integrated, so these
+          metrics have no real source and are never fabricated.
+        </p>
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: ANALYTICS ════════════════ -->
+  @if (activeTab() === 'analytics') {
+    <div class="tab-content">
+      <div class="analytics-grid">
+
+        <!-- Records by Type (REAL counts) -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Records by Channel (real counts)</h4>
+          <div class="delivery-list">
+            @for (t of analytics()?.byType ?? []; track t.type) {
+              <div class="delivery-row">
+                <span class="dr-label">
+                  {{ t.type === 'email' ? '📧' : t.type === 'push' ? '🔔' : t.type === 'maintenance' ? '🔧' : '📢' }}
+                  {{ t.type | titlecase }}
+                </span>
+                <div class="dr-bar-bg">
+                  <div class="dr-bar-fill" [style.width.%]="barWidth(t.count)" [ngClass]="'bar-' + t.type"></div>
+                </div>
+                <span class="dr-val">{{ t.count }}</span>
+              </div>
+            } @empty {
+              <p class="na-note">No notifications recorded yet.</p>
+            }
+          </div>
+        </div>
+
+        <!-- Status Breakdown (REAL counts) -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Status Breakdown (real counts)</h4>
+          <div class="status-breakdown">
+            <div class="sb-row">
+              <div class="sb-dot" style="background:#16A34A"></div>
+              <span class="sb-label">Sent</span>
+              <span class="sb-count" style="background:#DCFCE7;color:#15803D">{{ totalSent() }}</span>
+            </div>
+            <div class="sb-row">
+              <div class="sb-dot" style="background:#2563EB"></div>
+              <span class="sb-label">Scheduled</span>
+              <span class="sb-count" style="background:#DBEAFE;color:#1E40AF">{{ totalScheduled() }}</span>
+            </div>
+            <div class="sb-row">
+              <div class="sb-dot" style="background:#64748B"></div>
+              <span class="sb-label">Draft</span>
+              <span class="sb-count" style="background:#F1F5F9;color:#64748B">{{ analytics()?.totalDraft ?? 0 }}</span>
+            </div>
+            <div class="sb-row">
+              <div class="sb-dot" style="background:#DC2626"></div>
+              <span class="sb-label">Failed</span>
+              <span class="sb-count" style="background:#FEE2E2;color:#991B1B">{{ totalFailed() }}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Delivery Rates (N/A — no provider) -->
+        <div class="card-elevated anl-full">
+          <div class="na-header">
+            <h4 class="section-title">Channel Delivery Rates</h4>
+            <span class="na-badge">N/A — no delivery provider integrated</span>
+          </div>
+          <p class="na-note">
+            {{ analytics()?.deliveryMetricsNote
+               || 'Open, click and bounce rates require an email/push/SMS delivery provider. None is integrated, so these metrics are not available and are never fabricated.' }}
+          </p>
+          <div class="na-rate-grid">
+            <div class="na-rate"><span class="nar-label">Email Delivery</span><span class="nar-val">N/A</span></div>
+            <div class="na-rate"><span class="nar-label">Push Open Rate</span><span class="nar-val">N/A</span></div>
+            <div class="na-rate"><span class="nar-label">Broadcast Read</span><span class="nar-val">N/A</span></div>
+            <div class="na-rate"><span class="nar-label">Bounce Rate</span><span class="nar-val">N/A</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: MAINTENANCE ALERT ════════════════ -->
+  @if (activeTab() === 'maintenance') {
+    <div class="tab-content">
+      <div class="maintenance-layout">
+
+        <!-- Alert Form -->
+        <div class="card-elevated maintenance-form-card">
+          <div class="maint-hdr">
+            <div class="maint-icon">
+              <svg class="icon-lg" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:#D97706">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+              </svg>
+            </div>
+            <div>
+              <h4 class="maint-title">Maintenance Alert</h4>
+              <p class="maint-sub">
+                Records a maintenance notice and <strong>enables platform maintenance mode</strong> (the same flag the Dashboard toggles)
+              </p>
+            </div>
+          </div>
+
+          @if (!canManage()) {
+            <div class="ro-note">Maintenance alerts require SUPER_ADMIN or SUPPORT_ADMIN. You have read-only access.</div>
+          }
+
+          <div class="maint-fields">
+            <div class="form-group">
+              <label class="form-label">Alert Title</label>
+              <input type="text" class="form-input" [disabled]="!canManage()"
+                     [ngModel]="maintenanceTitle()" (ngModelChange)="maintenanceTitle.set($event)"
+                     placeholder="Scheduled Maintenance"/>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Message</label>
+              <textarea class="form-textarea" rows="3" [disabled]="!canManage()"
+                        [ngModel]="maintenanceMessage()" (ngModelChange)="maintenanceMessage.set($event)"
+                        placeholder="We will perform maintenance. Services may be temporarily unavailable."></textarea>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label">Start Time</label>
+                <input type="datetime-local" class="form-input" [disabled]="!canManage()"
+                       [ngModel]="maintenanceStart()" (ngModelChange)="maintenanceStart.set($event)"/>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Estimated End Time</label>
+                <input type="datetime-local" class="form-input" [disabled]="!canManage()"
+                       [ngModel]="maintenanceEnd()" (ngModelChange)="maintenanceEnd.set($event)"/>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Severity</label>
+              <div class="sev-row">
+                <button class="sev-btn" [class.sev-btn-active]="maintenanceSeverity()==='info'"
+                        [ngClass]="maintenanceSeverity()==='info' ? 'sev-low' : ''"
+                        [disabled]="!canManage()" (click)="maintenanceSeverity.set('info')">Info</button>
+                <button class="sev-btn" [class.sev-btn-active]="maintenanceSeverity()==='warning'"
+                        [ngClass]="maintenanceSeverity()==='warning' ? 'sev-med' : ''"
+                        [disabled]="!canManage()" (click)="maintenanceSeverity.set('warning')">Warning</button>
+                <button class="sev-btn" [class.sev-btn-active]="maintenanceSeverity()==='critical'"
+                        [ngClass]="maintenanceSeverity()==='critical' ? 'sev-crit' : ''"
+                        [disabled]="!canManage()" (click)="maintenanceSeverity.set('critical')">Critical</button>
+              </div>
+            </div>
+
+            <div class="warn-banner">
+              <svg class="icon-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:#D97706;flex-shrink:0">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+              </svg>
+              <span>
+                This records a maintenance notification and turns on platform <strong>maintenance mode</strong>.
+                It does not send to external channels (no delivery provider). Disable maintenance mode from the Dashboard Controls.
+              </span>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn-danger"
+                      [disabled]="!canManage() || !maintenanceTitle() || !maintenanceMessage() || actionInProgress()"
+                      (click)="submitMaintenance()">
+                🔧&nbsp; Activate Maintenance Alert
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alert Preview -->
+        <div class="maint-preview-card card-elevated">
+          <h5 class="side-title">Alert Preview</h5>
+          <div class="maint-preview">
+            <div class="mp-banner"
+                 [class.mpb-low]="maintenanceSeverity()==='info'"
+                 [class.mpb-med]="maintenanceSeverity()==='warning'"
+                 [class.mpb-crit]="maintenanceSeverity()==='critical'">
+              <span class="mp-sev-icon">
+                {{ maintenanceSeverity() === 'critical' ? '🔴' : maintenanceSeverity() === 'warning' ? '🟡' : '🔵' }}
+              </span>
+              <span class="mp-sev-label">{{ maintenanceSeverity() | titlecase }} Severity</span>
+            </div>
+            <div class="mp-body">
+              <p class="mp-title">{{ maintenanceTitle() || 'Maintenance Alert' }}</p>
+              <p class="mp-msg">{{ maintenanceMessage() || 'No message entered yet.' }}</p>
+            </div>
+            @if (maintenanceStart() || maintenanceEnd()) {
+              <div class="mp-times">
+                @if (maintenanceStart()) {
+                  <div class="mp-time-row"><span class="mpt-label">Starts</span><span class="mpt-val">{{ maintenanceStart() }}</span></div>
+                }
+                @if (maintenanceEnd()) {
+                  <div class="mp-time-row"><span class="mpt-label">Ends</span><span class="mpt-val">{{ maintenanceEnd() }}</span></div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+      </div>
+    </div>
+  }
+
+</div>

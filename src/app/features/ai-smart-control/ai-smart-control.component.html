@@ -1,0 +1,470 @@
+<div class="ai-page">
+
+  <!-- ══ Page header (title only — app shell provides global nav) ══ -->
+  <header class="welcome-row">
+    <div>
+      <h1 class="welcome-title">AI Smart Control</h1>
+      <p class="welcome-sub">
+        Anomaly Detection · Churn Prediction · Revenue Forecast · Auto-Scale · Risk Alerting — {{ today }}
+      </p>
+    </div>
+    <div class="engine-badge" title="Transparent rule-based / statistical engine computed live over real data. No trained ML model.">
+      Transparent Heuristic Engine · Real Data
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="ai-error">{{ error() }}</div>
+  }
+
+  <!-- ══ Stat cards (REAL, derived from computations) ══ -->
+  <div class="ai-stats-grid">
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">Anomalies Detected</p>
+        <h3 class="asc-value">{{ overview()?.anomaliesDetected ?? '—' }}</h3>
+        <p class="asc-sub">{{ overview()?.anomaliesCritical ?? 0 }} critical</p>
+      </div>
+      <div class="asc-icon" style="background:#FFF1F2;color:#E11D48">⚠</div>
+    </div>
+
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">Churn Risk Tenants</p>
+        <h3 class="asc-value">{{ overview()?.churnRiskTenants ?? '—' }}</h3>
+        <p class="asc-sub">{{ overview()?.churnHighRisk ?? 0 }} high risk</p>
+      </div>
+      <div class="asc-icon" style="background:#FEF3C7;color:#D97706">↘</div>
+    </div>
+
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">MRR Forecast (Next Mo.)</p>
+        <h3 class="asc-value">{{ lakhs(overview()?.mrrForecastNextMonth) }}</h3>
+        <p class="asc-sub">{{ (overview()?.mrrForecastGrowthPct ?? 0) >= 0 ? '+' : '' }}{{ overview()?.mrrForecastGrowthPct ?? 0 }}% / mo trend</p>
+      </div>
+      <div class="asc-icon" style="background:#F0FDF4;color:#16A34A">₹</div>
+    </div>
+
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">Active Risk Alerts</p>
+        <h3 class="asc-value">{{ overview()?.activeRiskAlerts ?? '—' }}</h3>
+        <p class="asc-sub">{{ overview()?.highSeverityAlerts ?? 0 }} high severity</p>
+      </div>
+      <div class="asc-icon" style="background:#F5F3FF;color:#7C3AED">!</div>
+    </div>
+
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">Auto-Scale</p>
+        <h3 class="asc-value na-value">N/A</h3>
+        <p class="asc-sub">no orchestration</p>
+      </div>
+      <div class="asc-icon" style="background:#EFF6FF;color:#2563EB">⤴</div>
+    </div>
+
+    <div class="ai-stat-card">
+      <div class="asc-left">
+        <p class="asc-label">AI Model Accuracy</p>
+        <h3 class="asc-value na-value">N/A</h3>
+        <p class="asc-sub">heuristic engine</p>
+      </div>
+      <div class="asc-icon" style="background:#ECFDF5;color:#059669">ƒ</div>
+    </div>
+  </div>
+
+  <!-- ══ Tab nav ══ -->
+  <div class="tab-nav card-elevated">
+    @for (t of tabs; track t.key) {
+      <button class="tab-btn" [class.tab-active]="activeTab() === t.key" (click)="setTab(t.key)">
+        {{ t.label }}
+        @if (t.key === 'anomaly' && openAnomalies() > 0) {
+          <span class="tab-badge badge-red">{{ openAnomalies() }}</span>
+        }
+        @if (t.key === 'risk' && activeRisks() > 0) {
+          <span class="tab-badge badge-red">{{ activeRisks() }}</span>
+        }
+        @if (t.key === 'churn' && highChurnCount() > 0) {
+          <span class="tab-badge badge-orange">{{ highChurnCount() }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <!-- ════════ TAB: OVERVIEW ════════ -->
+  @if (activeTab() === 'overview') {
+    <div class="tab-content">
+      <div class="engine-note">
+        <strong>Heuristic engine, not ML.</strong> Every figure on this page is computed live from real
+        subscription, order and tenant data using transparent rule-based formulas. There is no trained model,
+        so model accuracy / confidence are reported as <em>N/A</em>.
+      </div>
+
+      <div class="overview-grid">
+        <!-- Active alerts summary -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Active Alerts Summary</h4>
+          <div class="quick-alerts">
+            @for (r of topAlerts(); track r.id) {
+              <div class="qa-row" [class.qa-critical]="r.severity === 'critical'" [class.qa-high]="r.severity === 'high'">
+                <div class="qa-sev-bar"
+                     [class.qsb-crit]="r.severity==='critical'"
+                     [class.qsb-high]="r.severity==='high'"
+                     [class.qsb-med]="r.severity==='medium'"
+                     [class.qsb-low]="r.severity==='low'"></div>
+                <div class="qa-body">
+                  <p class="qa-title">{{ r.title }}</p>
+                  <p class="qa-meta">{{ r.category }} · {{ r.affectedTenants }} tenants</p>
+                </div>
+                <span class="sev-pill" [ngClass]="getSeverityClass(r.severity)">{{ titleCase(r.severity) }}</span>
+              </div>
+            } @empty {
+              <p class="empty-line">No active risk alerts.</p>
+            }
+          </div>
+          <button class="view-all-btn" (click)="setTab('risk')">View all {{ riskAlerts().length }} alerts →</button>
+        </div>
+
+        <!-- Churn snapshot -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Churn Risk Snapshot</h4>
+          <div class="churn-snapshot">
+            @for (c of topChurn(); track c.tenantId) {
+              <div class="cs-row">
+                <div class="cs-avatar">{{ firstChar(c.tenantName) }}</div>
+                <div class="cs-info">
+                  <p class="cs-name">{{ c.tenantName }}</p>
+                  <p class="cs-plan">{{ c.plan }}</p>
+                </div>
+                <div class="cs-bar-wrap">
+                  <div class="cs-bar-bg">
+                    <div class="cs-bar-fill" [style.width.%]="c.churnProbability" [style.background]="getChurnBarColor(c.churnProbability)"></div>
+                  </div>
+                  <span class="cs-pct" [style.color]="getChurnBarColor(c.churnProbability)">{{ c.churnProbability }}%</span>
+                </div>
+              </div>
+            } @empty {
+              <p class="empty-line">No tenants to score.</p>
+            }
+          </div>
+          <button class="view-all-btn" (click)="setTab('churn')">View full churn report →</button>
+        </div>
+
+        <!-- Revenue trend mini -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Revenue Trend (real + forecast)</h4>
+          <div class="mini-forecast-bars">
+            @for (p of forecast()?.series ?? []; track p.month) {
+              <div class="mfb-col">
+                <div class="mfb-bar-wrap">
+                  <div class="mfb-bar" [class.mfb-actual]="!isProjected(p)" [class.mfb-predicted]="isProjected(p)"
+                       [style.height.%]="getForecastBarH(p.actual ?? p.predicted)">
+                    @if (isProjected(p)) { <span class="mfb-tip">Fcst</span> }
+                  </div>
+                </div>
+                <span class="mfb-month">{{ shortMonth(p.month) }}</span>
+              </div>
+            }
+          </div>
+          <div class="mini-forecast-legend">
+            <span class="mfl-item"><span class="mfl-dot dot-actual"></span>Actual</span>
+            <span class="mfl-item"><span class="mfl-dot dot-pred"></span>Forecast</span>
+          </div>
+          <button class="view-all-btn" (click)="setTab('revenue')">Full revenue forecast →</button>
+        </div>
+
+        <!-- Engine status (replaces fabricated "model health") -->
+        <div class="card-elevated">
+          <h4 class="section-title mb-16">Engine Status</h4>
+          <div class="model-list">
+            <div class="model-row">
+              <div class="model-status-dot msd-healthy"></div>
+              <div class="model-info">
+                <p class="model-name">Churn Heuristic</p>
+                <p class="model-meta">Weighted real signals: renewal, order drop, dormancy, payment</p>
+              </div>
+              <span class="model-status-badge ms-healthy">Live</span>
+            </div>
+            <div class="model-row">
+              <div class="model-status-dot msd-healthy"></div>
+              <div class="model-info">
+                <p class="model-name">Anomaly Detector</p>
+                <p class="model-meta">Weekly deviation vs 4-week trailing average (>+200% / <-70%)</p>
+              </div>
+              <span class="model-status-badge ms-healthy">Live</span>
+            </div>
+            <div class="model-row">
+              <div class="model-status-dot msd-healthy"></div>
+              <div class="model-info">
+                <p class="model-name">Revenue Forecaster</p>
+                <p class="model-meta">{{ forecast()?.method ?? 'least-squares linear regression' }}</p>
+              </div>
+              <span class="model-status-badge ms-healthy">Live</span>
+            </div>
+            <div class="model-row">
+              <div class="model-status-dot msd-warning"></div>
+              <div class="model-info">
+                <p class="model-name">ML Model Accuracy</p>
+                <p class="model-meta">No trained model — transparent heuristics only</p>
+              </div>
+              <span class="model-status-badge ms-na">N/A</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════ TAB: ANOMALY DETECTION ════════ -->
+  @if (activeTab() === 'anomaly') {
+    <div class="tab-content">
+      <div class="card-elevated table-card">
+        <div class="table-top-row">
+          <h4 class="section-title">Auto Anomaly Detection</h4>
+          <div class="anom-summary">
+            <span class="anom-chip chip-open">{{ openAnomalies() }} open</span>
+            <span class="anom-chip chip-resolved">{{ resolvedAnomalies() }} resolved</span>
+          </div>
+        </div>
+
+        <div class="anomaly-list">
+          @for (a of anomalies(); track a.id) {
+            <div class="anomaly-row"
+                 [class.anom-critical]="a.severity === 'critical'"
+                 [class.anom-high]="a.severity === 'high'"
+                 [class.anom-resolved]="a.status === 'resolved'">
+              <div class="anom-sev-bar"
+                   [class.asb-crit]="a.severity === 'critical'"
+                   [class.asb-high]="a.severity === 'high'"
+                   [class.asb-med]="a.severity === 'medium'"
+                   [class.asb-low]="a.severity === 'low'"></div>
+              <div class="anom-body">
+                <div class="anom-top">
+                  <span class="anom-type">{{ a.type }}</span>
+                  <span class="anom-tenant">{{ a.tenant }}</span>
+                  <span class="anom-metric-badge">{{ a.metric }}</span>
+                  <span class="anom-deviation"
+                        [class.dev-pos]="a.deviation.startsWith('+')"
+                        [class.dev-neg]="a.deviation.startsWith('-')">{{ a.deviation }}</span>
+                </div>
+                <p class="anom-desc">{{ a.description }}</p>
+                <p class="anom-time">Detected {{ a.detectedAt }}</p>
+              </div>
+              <div class="anom-right">
+                <span class="sev-pill" [ngClass]="getSeverityClass(a.severity)">{{ titleCase(a.severity) }}</span>
+                <span class="anom-status-pill" [ngClass]="getAnomalyStatusClass(a.status)">{{ titleCase(a.status) }}</span>
+                @if (a.status !== 'resolved' && canWrite()) {
+                  <button class="action-btn" (click)="acknowledgeAnomaly(a)">
+                    {{ a.status === 'open' ? 'Acknowledge' : 'Resolve' }}
+                  </button>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-block">No anomalies detected. All tenants are within normal deviation thresholds.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════ TAB: CHURN PREDICTION ════════ -->
+  @if (activeTab() === 'churn') {
+    <div class="tab-content">
+      <div class="churn-cards">
+        @for (c of churn(); track c.tenantId) {
+          <div class="churn-card" [class.cc-high]="c.riskLevel === 'high'" [class.cc-med]="c.riskLevel === 'medium'" [class.cc-low]="c.riskLevel === 'low'">
+            <div class="cc-header">
+              <div class="cc-avatar">{{ firstChar(c.tenantName) }}</div>
+              <div class="cc-info">
+                <h4 class="cc-name">{{ c.tenantName }}</h4>
+                <span class="plan-badge" [ngClass]="getPlanClass(c.plan)">{{ c.plan }}</span>
+              </div>
+              <span class="sev-pill" [ngClass]="getSeverityClass(c.riskLevel)">{{ titleCase(c.riskLevel) }} Risk</span>
+            </div>
+
+            <div class="churn-prob-section">
+              <div class="cps-label-row">
+                <span class="cps-label">Churn Probability</span>
+                <span class="cps-val" [style.color]="getChurnBarColor(c.churnProbability)">{{ c.churnProbability }}%</span>
+              </div>
+              <div class="churn-bar-bg">
+                <div class="churn-bar-fill" [style.width.%]="c.churnProbability" [style.background]="getChurnBarColor(c.churnProbability)"></div>
+              </div>
+            </div>
+
+            <div class="cc-meta-row">
+              <span class="cc-meta-item">
+                {{ c.daysToRenewal === null ? 'Renewal: n/a' : 'Renews in ' + c.daysToRenewal + 'd' }}
+              </span>
+              @if (c.orderDropPct > 0) {
+                <span class="cc-meta-item cc-meta-drop">↓ {{ c.orderDropPct }}% orders</span>
+              } @else {
+                <span class="cc-meta-item">{{ c.recentOrders }} orders / 30d</span>
+              }
+            </div>
+
+            <div class="cc-triggers">
+              <p class="cct-label">Trigger Factors (real signals)</p>
+              <div class="cct-chips">
+                @for (f of c.triggerFactors; track f) {
+                  <span class="trigger-chip">{{ f }}</span>
+                }
+              </div>
+            </div>
+          </div>
+        } @empty {
+          <p class="empty-block">No subscriptions available to score.</p>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ════════ TAB: REVENUE FORECAST ════════ -->
+  @if (activeTab() === 'revenue') {
+    <div class="tab-content">
+      <div class="revenue-layout">
+        <div class="card-elevated forecast-chart-card">
+          <div class="fc-header">
+            <h4 class="section-title">MRR Forecast — real paid revenue + linear projection</h4>
+            <div class="fc-legend">
+              <span class="fcl-item"><span class="fcl-dot dot-actual"></span>Actual</span>
+              <span class="fcl-item"><span class="fcl-dot dot-pred"></span>Forecast</span>
+            </div>
+          </div>
+
+          <div class="forecast-bars">
+            @for (p of forecast()?.series ?? []; track p.month) {
+              <div class="fb-col">
+                <div class="fb-bar-wrap">
+                  <div class="fb-val-tip">{{ lakhs(p.actual ?? p.predicted) }}</div>
+                  <div class="fb-bar" [class.fb-actual]="!isProjected(p)" [class.fb-predicted]="isProjected(p)"
+                       [style.height.%]="getForecastBarH(p.actual ?? p.predicted)"></div>
+                </div>
+                <span class="fb-month" [class.fb-month-pred]="isProjected(p)">{{ shortMonth(p.month) }}</span>
+              </div>
+            }
+          </div>
+
+          <div class="forecast-divider">
+            <span class="fd-label">← Actual</span>
+            <span class="fd-marker">▲ Now</span>
+            <span class="fd-label">Forecast →</span>
+          </div>
+        </div>
+
+        <div class="forecast-insights">
+          <div class="fi-card card-elevated">
+            <p class="fi-label">Next Month Forecast</p>
+            <h3 class="fi-value" style="color:#16A34A">{{ lakhs(forecast()?.nextMonthForecast) }}</h3>
+          </div>
+          <div class="fi-card card-elevated">
+            <p class="fi-label">Next Quarter (3 mo. total)</p>
+            <h3 class="fi-value" style="color:#7C3AED">{{ lakhs(forecast()?.quarterForecastTotal) }}</h3>
+          </div>
+          <div class="fi-card card-elevated">
+            <p class="fi-label">Trend Slope</p>
+            <h3 class="fi-value" style="color:#2563EB">{{ lakhs(forecast()?.slopePerMonth) }}/mo</h3>
+          </div>
+          <div class="fi-card card-elevated">
+            <p class="fi-label">Monthly Growth Rate</p>
+            <h3 class="fi-value" style="color:#D97706">{{ (forecast()?.monthlyGrowthPct ?? 0) >= 0 ? '+' : '' }}{{ forecast()?.monthlyGrowthPct ?? 0 }}%</h3>
+          </div>
+
+          <div class="card-elevated ai-reasoning">
+            <div class="air-hdr"><span class="air-title">Method (transparent)</span></div>
+            <ul class="air-list">
+              <li>Fitted with <strong>{{ forecast()?.method ?? 'least-squares linear regression' }}</strong> over the last 6 months of real PAID order revenue.</li>
+              <li>Slope <strong>{{ lakhs(forecast()?.slopePerMonth) }}/month</strong> extended to project the next 3 months.</li>
+              <li>No seasonality model and <strong>no ML</strong> — pure Java math, fully reproducible.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════ TAB: AUTO-SCALE (N/A) ════════ -->
+  @if (activeTab() === 'scale') {
+    <div class="tab-content">
+      <div class="card-elevated">
+        <div class="section-hdr-row">
+          <h4 class="section-title">Auto-Scale</h4>
+          <p class="section-sub-txt">Infrastructure scaling recommendations</p>
+        </div>
+        <div class="na-panel">
+          <div class="na-badge-lg">N/A — no orchestration on current infrastructure</div>
+          <p class="na-text">
+            KitchenOS runs as a single-node monolith with no container orchestrator, autoscaler or
+            load-balanced replica pool. There is no real source for worker counts, replica counts,
+            cache sizing or scaling actions, so this tab is intentionally read-only and reports N/A
+            rather than fabricating recommendations. This is the same true infrastructure gap the
+            Dashboard surfaces for cluster / region metrics.
+          </p>
+          <p class="na-text na-text-muted">
+            When the platform moves to an orchestrated deployment, real scaling signals can be wired here.
+          </p>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════ TAB: RISK ALERTS ════════ -->
+  @if (activeTab() === 'risk') {
+    <div class="tab-content">
+      <div class="card-elevated">
+        <div class="section-hdr-row risk-hdr">
+          <h4 class="section-title">AI Risk Alerting</h4>
+          <div class="risk-summary-chips">
+            <span class="rsc-chip chip-active">{{ activeRisks() }} active</span>
+            <span class="rsc-chip chip-monitor">{{ monitoringRisks() }} monitoring</span>
+          </div>
+        </div>
+
+        <div class="risk-list">
+          @for (r of riskAlerts(); track r.id) {
+            <div class="risk-card"
+                 [class.risk-critical]="r.severity === 'critical'"
+                 [class.risk-high]="r.severity === 'high'"
+                 [class.risk-resolved]="r.status === 'resolved'">
+              <div class="risk-sev-bar"
+                   [class.rsb-crit]="r.severity === 'critical'"
+                   [class.rsb-high]="r.severity === 'high'"
+                   [class.rsb-med]="r.severity === 'medium'"
+                   [class.rsb-low]="r.severity === 'low'"></div>
+              <div class="risk-body">
+                <div class="risk-top">
+                  <h5 class="risk-title">{{ r.title }}</h5>
+                  <span class="risk-category-chip">{{ r.category }}</span>
+                  <span class="sev-pill" [ngClass]="getSeverityClass(r.severity)">{{ titleCase(r.severity) }}</span>
+                  <span class="risk-status-pill" [ngClass]="getRiskStatusClass(r.status)">{{ titleCase(r.status) }}</span>
+                </div>
+                <p class="risk-desc">{{ r.description }}</p>
+                <div class="risk-meta-row">
+                  @if (r.affectedTenants > 0) {
+                    <span class="risk-meta-item">{{ r.affectedTenants }} tenants affected</span>
+                  }
+                  <span class="risk-meta-item">Detected {{ r.detectedAt }}</span>
+                </div>
+              </div>
+              <div class="risk-actions">
+                @if (r.status !== 'resolved' && canWrite()) {
+                  <button class="action-btn" (click)="resolveAlert(r)">
+                    {{ r.status === 'active' ? 'Acknowledge' : 'Resolve' }}
+                  </button>
+                }
+                @if (r.status === 'resolved') {
+                  <span class="resolved-txt">✓ Resolved</span>
+                }
+              </div>
+            </div>
+          } @empty {
+            <p class="empty-block">No risk alerts. Cross-tenant signals are within normal bounds.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
+
+</div>

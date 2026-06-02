@@ -1,0 +1,448 @@
+<div class="sec-main">
+
+  <!-- Welcome -->
+  <div class="welcome-row">
+    <div class="welcome-section">
+      <h2 class="welcome-title">Security &amp; Compliance</h2>
+      <p class="welcome-sub">Audit Logs · IP Rules · Sessions · API Keys · GDPR · Encryption</p>
+    </div>
+    @if (!canManage()) {
+      <span class="na-badge">Read-only — SUPER_ADMIN can manage security settings</span>
+    }
+  </div>
+
+  <!-- ════ STAT CARDS (Overview metrics, real where they exist) ════ -->
+  @if (overviewLoading()) {
+    <div class="center-flex"><div class="spinner"></div></div>
+  } @else if (overviewError()) {
+    <div class="card-elevated error-box">
+      <h4 class="section-title">Couldn't load security overview</h4>
+      <p class="na-note">{{ overviewError() }}</p>
+      <button class="btn-ghost" (click)="loadOverview()">Retry</button>
+    </div>
+  } @else {
+    <div class="stats-grid">
+      @for (s of stats(); track s.label) {
+        <div class="stat-card" [class.na]="!s.available" [title]="s.source">
+          <div class="stat-top">
+            <div>
+              <p class="stat-label">{{ s.label }}</p>
+              <h3 class="stat-value" [class.value-na]="!s.available">{{ s.value }}</h3>
+              @if (!s.available) {
+                <span class="na-badge na-badge-sm">N/A</span>
+              }
+            </div>
+            <div class="stat-icon" [ngClass]="'icon-' + statusClass(s.status)">
+              <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
+              </svg>
+            </div>
+          </div>
+          <p class="stat-source">{{ s.source }}</p>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- ════ TABS ════ -->
+  <div class="tab-nav">
+    @for (t of tabs; track t.id) {
+      <button class="tab-btn" [class.tab-active]="activeTab() === t.id" (click)="setTab(t.id)">
+        {{ t.label }}
+      </button>
+    }
+  </div>
+
+  <div class="tab-content">
+
+    <!-- ════ OVERVIEW ════ -->
+    @if (activeTab() === 'overview') {
+      <div class="card-elevated">
+        <h4 class="section-title mb-12">Security Posture</h4>
+        <p class="na-note mb-12">
+          Stat cards above are computed from real admin data sources. Items with no real
+          backing on this system are clearly badged <strong>N/A</strong> rather than estimated.
+        </p>
+        <div class="posture-grid">
+          @for (s of stats(); track s.label) {
+            <div class="posture-row">
+              <span class="posture-dot" [ngClass]="'dot-' + statusClass(s.status)"></span>
+              <div class="posture-body">
+                <p class="posture-label">{{ s.label }}</p>
+                <p class="posture-src">{{ s.source }}</p>
+              </div>
+              <span class="posture-val" [class.val-na]="!s.available">{{ s.value }}</span>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- ════ AUDIT LOGS (real /admin-api/audit) ════ -->
+    @if (activeTab() === 'audit') {
+      <div class="card-elevated filter-row">
+        <input class="form-input" type="text" placeholder="Filter by actor email"
+               [(ngModel)]="auditActor" (keyup.enter)="applyAuditFilters()"/>
+        <input class="form-input" type="text" placeholder="Filter by action (e.g. IP_RULE_ADDED)"
+               [(ngModel)]="auditAction" (keyup.enter)="applyAuditFilters()"/>
+        <button class="btn-primary btn-sm" (click)="applyAuditFilters()">Apply</button>
+      </div>
+
+      <div class="card-elevated table-card">
+        <div class="table-header-row">
+          <h4 class="section-title">System Audit Logs</h4>
+          <p class="na-note">Real entries from the admin audit log</p>
+        </div>
+        @if (auditLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (auditError()) {
+          <p class="na-note empty-pad">{{ auditError() }}</p>
+        } @else if (auditLogs().length === 0) {
+          <p class="na-note empty-pad">No audit entries match. Perform an admin action to generate entries.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr><th>Actor</th><th>Action</th><th>Target</th><th>IP</th><th>Timestamp</th><th>Outcome</th></tr>
+              </thead>
+              <tbody>
+                @for (log of auditLogs(); track log.id) {
+                  <tr [class.row-failed]="log.outcome === 'FAILURE'">
+                    <td><strong>{{ log.actorEmail || 'system' }}</strong></td>
+                    <td class="td-mono">{{ log.action }}</td>
+                    <td>{{ log.targetType }}{{ log.targetId ? ' #' + log.targetId : '' }}</td>
+                    <td class="td-mono">{{ log.ipAddress || '—' }}</td>
+                    <td class="td-mono">{{ log.createdAt | date:'medium' }}</td>
+                    <td>
+                      <span class="badge" [ngClass]="statusClass(log.outcome || '')">
+                        {{ (log.outcome || 'unknown') | titlecase }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ════ IP RULES (real CRUD) ════ -->
+    @if (activeTab() === 'ip') {
+      <div class="card-elevated">
+        <div class="section-hdr">
+          <h4 class="section-title">IP Whitelist / Blacklist Rules</h4>
+          @if (canManage()) {
+            <button class="btn-primary btn-sm" (click)="openAddIpModal()">+ Add Rule</button>
+          }
+        </div>
+
+        <div class="info-strip">
+          Persisted, managed list. <strong>Note:</strong> nothing currently enforces these rules
+          at the gateway — they are stored configuration only.
+        </div>
+
+        @if (ipLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (ipError()) {
+          <p class="na-note empty-pad">{{ ipError() }}</p>
+        } @else {
+          <div class="ip-summary">
+            <span class="chip chip-white">✓ {{ whitelistCount() }} Whitelisted</span>
+            <span class="chip chip-black">✗ {{ blacklistCount() }} Blacklisted</span>
+          </div>
+
+          @if (ipRules().length === 0) {
+            <p class="na-note empty-pad">No IP rules yet.</p>
+          } @else {
+            <div class="ip-list">
+              @for (rule of ipRules(); track rule.id) {
+                <div class="ip-row" [class.ip-blacklist-row]="rule.type === 'blacklist'" [class.row-inactive]="!rule.active">
+                  <div class="ip-indicator" [class.ind-white]="rule.type === 'whitelist'" [class.ind-black]="rule.type === 'blacklist'"></div>
+                  <div class="ip-info">
+                    <span class="ip-addr">{{ rule.ip }}</span>
+                    <span class="ip-label-txt">{{ rule.label || '—' }}</span>
+                  </div>
+                  <span class="badge" [ngClass]="rule.type === 'whitelist' ? 'success' : 'danger'">
+                    {{ rule.type | titlecase }}
+                  </span>
+                  <span class="badge" [ngClass]="rule.active ? 'success' : 'muted'">
+                    {{ rule.active ? 'Active' : 'Inactive' }}
+                  </span>
+                  <span class="ip-date">{{ rule.addedAt | date:'mediumDate' }}</span>
+                  @if (canManage()) {
+                    <button class="tbl-action-btn" (click)="toggleIpRule(rule)">
+                      {{ rule.active ? 'Disable' : 'Enable' }}
+                    </button>
+                    <button class="tbl-action-btn btn-del" (click)="deleteIpRule(rule)">Delete</button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+    }
+
+    <!-- ════ SESSIONS (no session store — N/A, derived login activity if any) ════ -->
+    @if (activeTab() === 'sessions') {
+      <div class="card-elevated">
+        <div class="section-hdr">
+          <h4 class="section-title">Active Sessions</h4>
+          <span class="na-badge">N/A — stateless JWT, no session store</span>
+        </div>
+        <p class="na-note mb-12">
+          The admin API is stateless (JWT) and keeps no server-side session store, so a live
+          "active sessions" list cannot be shown without fabricating data. The closest real
+          signal would be admin <code>LOGIN</code> events from the audit log — shown below when
+          present. (The login endpoint is not currently audited, so this is typically empty.)
+        </p>
+
+        @if (sessionsLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (sessionsError()) {
+          <p class="na-note empty-pad">{{ sessionsError() }}</p>
+        } @else if (!sessionsAvailable() || loginActivity().length === 0) {
+          <div class="info-strip">No login activity recorded in the audit log yet.</div>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr><th>Actor</th><th>IP</th><th>Login Time (audit)</th></tr>
+              </thead>
+              <tbody>
+                @for (a of loginActivity(); track a.id) {
+                  <tr>
+                    <td><strong>{{ a.actor || 'system' }}</strong></td>
+                    <td class="td-mono">{{ a.ip || '—' }}</td>
+                    <td class="td-mono">{{ a.at | date:'medium' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ════ API KEYS (real generation, hash+prefix stored) ════ -->
+    @if (activeTab() === 'apikeys') {
+      <div class="card-elevated">
+        <div class="section-hdr">
+          <h4 class="section-title">API Key Management</h4>
+          @if (canManage()) {
+            <button class="btn-primary btn-sm" (click)="openAddKeyModal()">+ Generate Key</button>
+          }
+        </div>
+
+        <div class="info-strip">
+          Keys are generated with a CSPRNG; only a SHA-256 <strong>hash</strong> + display prefix
+          are stored — the raw key is shown once at creation and never again.
+          <strong>Note:</strong> enforcement by external services is out of scope here.
+        </div>
+
+        @if (keysLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (keysError()) {
+          <p class="na-note empty-pad">{{ keysError() }}</p>
+        } @else if (apiKeys().length === 0) {
+          <p class="na-note empty-pad">No API keys yet.</p>
+        } @else {
+          <div class="api-list">
+            @for (k of apiKeys(); track k.id) {
+              <div class="api-row" [class.row-inactive]="!k.active">
+                <div class="api-icon-wrap">
+                  <svg class="icon-md color-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                  </svg>
+                </div>
+                <div class="api-info">
+                  <div class="api-name-row">
+                    <h5 class="api-name">{{ k.name }}</h5>
+                    <span class="badge" [ngClass]="k.active ? 'success' : 'danger'">
+                      {{ k.active ? 'Active' : 'Revoked' }}
+                    </span>
+                  </div>
+                  <code class="api-key-val">{{ k.prefix }}••••••••</code>
+                  <p class="api-dates-txt">
+                    Created {{ k.createdAt | date:'mediumDate' }}
+                    · Last used {{ k.lastUsedAt ? (k.lastUsedAt | date:'mediumDate') : 'never' }}
+                  </p>
+                </div>
+                <div class="api-scopes">
+                  @for (sc of k.scopes; track sc) {
+                    <span class="scope-chip">{{ sc }}</span>
+                  }
+                </div>
+                @if (k.active && canManage()) {
+                  <button class="tbl-action-btn btn-del" (click)="revokeApiKey(k)">Revoke</button>
+                } @else if (!k.active) {
+                  <span class="td-resolved">Revoked</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ════ GDPR / COMPLIANCE (real requests) ════ -->
+    @if (activeTab() === 'gdpr') {
+      <div class="card-elevated table-card">
+        <div class="table-header-row">
+          <h4 class="section-title">GDPR Data Requests</h4>
+        </div>
+        @if (gdprLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (gdprError()) {
+          <p class="na-note empty-pad">{{ gdprError() }}</p>
+        } @else if (gdprRequests().length === 0) {
+          <p class="na-note empty-pad">No GDPR requests recorded.</p>
+        } @else {
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr><th>Tenant</th><th>Type</th><th>Requested</th><th>Status</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                @for (r of gdprRequests(); track r.id) {
+                  <tr>
+                    <td><strong>{{ r.tenant }}</strong></td>
+                    <td>
+                      <span class="gdpr-type" [class.gdpr-export]="r.type === 'export'" [class.gdpr-delete]="r.type === 'delete'">
+                        {{ r.type === 'export' ? 'Export' : 'Delete' }}
+                      </span>
+                    </td>
+                    <td class="td-mono">{{ r.requestedAt | date:'mediumDate' }}</td>
+                    <td><span class="badge" [ngClass]="statusClass(r.status)">{{ r.status | titlecase }}</span></td>
+                    <td>
+                      @if (r.status === 'pending' && canManage()) {
+                        <button class="tbl-action-btn btn-approve" (click)="approveGdpr(r)">Approve</button>
+                        <button class="tbl-action-btn btn-del" (click)="rejectGdpr(r)">Reject</button>
+                      } @else {
+                        <span class="td-resolved">—</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- ════ ENCRYPTION (real, honest facts) ════ -->
+    @if (activeTab() === 'encryption') {
+      <div class="card-elevated">
+        <h4 class="section-title mb-12">Encryption &amp; Compliance Facts</h4>
+        <p class="na-note mb-12">Real configuration facts about this system. Known weaknesses are surfaced honestly.</p>
+        @if (encLoading()) {
+          <div class="center-flex"><div class="spinner"></div></div>
+        } @else if (encError()) {
+          <p class="na-note empty-pad">{{ encError() }}</p>
+        } @else {
+          <div class="enc-list">
+            @for (e of encryptionFacts(); track e.label) {
+              <div class="enc-row" [ngClass]="'enc-' + statusClass(e.status)">
+                <span class="enc-status-dot" [ngClass]="'dot-' + statusClass(e.status)"></span>
+                <div class="enc-info">
+                  <h5 class="enc-label">{{ e.label }}</h5>
+                  <p class="enc-detail">{{ e.detail }}</p>
+                </div>
+                <span class="badge" [ngClass]="statusClass(e.status)">{{ e.value }}</span>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+
+  </div>
+
+  <!-- ════ ADD IP MODAL ════ -->
+  @if (showAddIpModal()) {
+    <div class="modal-overlay" (click)="closeAddIpModal()"></div>
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>Add IP Rule</h3>
+        <button class="close-btn" (click)="closeAddIpModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label">IP Address / CIDR</label>
+          <input type="text" class="form-input" [(ngModel)]="newIp.ip" placeholder="e.g. 192.168.1.0/24"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Label</label>
+          <input type="text" class="form-input" [(ngModel)]="newIp.label" placeholder="e.g. Office Network"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rule Type</label>
+          <select class="form-select" [(ngModel)]="newIp.type">
+            <option value="whitelist">Whitelist — Allow</option>
+            <option value="blacklist">Blacklist — Block</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-ghost" (click)="closeAddIpModal()">Cancel</button>
+        <button class="btn-primary" [disabled]="!newIp.ip || busy()" (click)="addIpRule()">
+          {{ busy() ? 'Adding…' : 'Add Rule' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- ════ GENERATE API KEY MODAL ════ -->
+  @if (showAddKeyModal()) {
+    <div class="modal-overlay" (click)="closeAddKeyModal()"></div>
+    <div class="modal-box">
+      <div class="modal-hdr">
+        <h3>Generate API Key</h3>
+        <button class="close-btn" (click)="closeAddKeyModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        @if (!newlyGeneratedKey()) {
+          <div class="form-group">
+            <label class="form-label">Key Name</label>
+            <input type="text" class="form-input" [(ngModel)]="newKey.name" placeholder="e.g. Mobile App Integration"/>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Scopes</label>
+            <div class="scope-picker">
+              @for (sc of availableScopes; track sc) {
+                <button type="button" class="scope-toggle" [class.scope-on]="hasScope(sc)" (click)="toggleScope(sc)">
+                  {{ sc }}
+                </button>
+              }
+            </div>
+          </div>
+          <div class="warn-box">The key will only be shown once. Store it securely immediately after generation.</div>
+        } @else {
+          <div class="form-group">
+            <label class="form-label">Your new API key (shown once)</label>
+            <code class="generated-key">{{ newlyGeneratedKey() }}</code>
+          </div>
+          <div class="warn-box">
+            Copy this now — it cannot be retrieved again. Only a hash + prefix are stored on the server.
+          </div>
+        }
+      </div>
+      <div class="modal-footer">
+        @if (!newlyGeneratedKey()) {
+          <button class="btn-ghost" (click)="closeAddKeyModal()">Cancel</button>
+          <button class="btn-primary" [disabled]="!newKey.name || busy()" (click)="createApiKey()">
+            {{ busy() ? 'Generating…' : 'Generate' }}
+          </button>
+        } @else {
+          <button class="btn-ghost" (click)="copyKey()">Copy</button>
+          <button class="btn-primary" (click)="closeAddKeyModal()">Done</button>
+        }
+      </div>
+    </div>
+  }
+
+</div>

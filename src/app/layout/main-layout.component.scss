@@ -1,84 +1,167 @@
-:host { display: block; height: 100%; }
+:host {
+  --primary:        #2563EB;
+  --primary-dark:   #1D4ED8;
+  --primary-light:  #EFF6FF;
+  --purple:         #7C3AED;
+  --error:          #DC2626;
+  --error-light:    #FEF2F2;
 
-.layout-container {
-  height: 100vh;
+  --bg:             #F8FAFC;
+  --surface:        #FFFFFF;
+  --border:         #E2E8F0;
+  --text:           #0F172A;
+  --text-muted:     #64748B;
+
+  --radius-sm:      8px;
+  --shadow-sm:      0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md:      0 4px 6px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.04);
+
+  display: block;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  color: var(--text);
 }
 
-.sidenav {
-  width: 240px;
-  background: #0f172a;
-  color: #e6edf5;
-  border-right: none;
+* { box-sizing: border-box; }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 20px 16px 16px;
-
-    .brand-icon {
-      color: #5eb3ff;
-      font-size: 28px;
-      width: 28px;
-      height: 28px;
-    }
-    .brand-title { font-size: 16px; font-weight: 600; line-height: 1.1; }
-    .brand-sub   { font-size: 11px; color: #94a3b8; }
-  }
-
-  // Material 3 mat-list-item uses MDC CSS variables that beat parent `color`.
-  // Override the MDC tokens directly so labels + icons actually go light.
-  mat-nav-list a {
-    border-radius: 8px;
-    margin: 2px 8px;
-    height: 42px;
-
-    --mdc-list-list-item-label-text-color: #ffffff;
-    --mdc-list-list-item-hover-label-text-color: #ffffff;
-    --mdc-list-list-item-focus-label-text-color: #ffffff;
-    --mdc-list-list-item-leading-icon-color: #94a3b8;
-    --mdc-list-list-item-hover-leading-icon-color: #ffffff;
-    --mdc-list-list-item-focus-leading-icon-color: #ffffff;
-    --mdc-list-list-item-hover-state-layer-color: #ffffff;
-    --mdc-list-list-item-hover-state-layer-opacity: 0.06;
-    --mdc-list-list-item-focus-state-layer-color: #ffffff;
-    --mdc-list-list-item-focus-state-layer-opacity: 0.08;
-
-    color: #ffffff; // belt-and-suspenders for any text outside the MDC label slot
-
-    &.active {
-      background: rgba(94, 179, 255, 0.18);
-      --mdc-list-list-item-label-text-color: #ffffff;
-      --mdc-list-list-item-leading-icon-color: #5eb3ff;
-    }
-  }
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--bg);
 }
 
-.topbar {
-  background: #ffffff;
-  color: #1a1f2c;
-  border-bottom: 1px solid #e5e7eb;
-  height: 56px;
-
-  .user-button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .user-email { font-size: 13px; }
-  .role-pill {
-    background: #eef2ff;
-    color: #3b3bd9;
-    font-size: 10px;
-    padding: 3px 8px;
-    border-radius: 999px;
-    margin-left: 4px;
-    font-weight: 500;
-  }
+/* ══ HEADER ══ */
+.dash-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
-
-.content {
-  min-height: calc(100vh - 56px);
+.header-inner {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 24px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
+.logo-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.logo-icon { width: 40px; height: 40px; flex-shrink: 0; }
+.logo-title { font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.3px; }
+.logo-subtitle { font-size: 12px; color: var(--text-muted); margin: 0; }
 
-.grow { flex: 1 1 auto; }
+.main-nav { display: flex; gap: 4px; flex: 1; justify-content: center; flex-wrap: wrap; }
+.nav-link {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-decoration: none;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.nav-link:hover { background: var(--bg); color: var(--text); }
+.nav-active { background: var(--primary); color: #fff; }
+.nav-active:hover { background: var(--primary-dark); color: #fff; }
+
+/* ══ USER AREA ══ */
+.user-area { position: relative; display: flex; align-items: center; }
+.profile-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.profile-group:hover { background: var(--bg); }
+.avatar {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--purple));
+  color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 600; font-size: 14px;
+  flex-shrink: 0;
+}
+.profile-info { text-align: left; }
+.profile-name { font-size: 14px; font-weight: 600; margin: 0; }
+.profile-role { font-size: 12px; color: var(--text-muted); margin: 0; }
+
+.menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+.user-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  min-width: 220px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  padding: 6px;
+}
+.user-menu-head { padding: 10px 12px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.um-name { margin: 0; font-size: 14px; font-weight: 600; }
+.um-email { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); word-break: break-all; }
+.menu-item {
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+  color: var(--text);
+}
+.menu-item:hover { background: var(--bg); }
+.menu-item-danger { color: var(--error); }
+.menu-item-danger:hover { background: var(--error-light); }
+
+/* ══ CONTENT ══ */
+.shell-content { flex: 1; }
+
+/* ══ FOOTER ══ */
+.dash-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  margin-top: 32px;
+}
+.footer-inner {
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.footer-copy { font-size: 13px; color: var(--text-muted); margin: 0; }
+.footer-links { display: flex; gap: 20px; }
+.footer-link { font-size: 13px; color: var(--text-muted); text-decoration: none; }
+.footer-link:hover { color: var(--primary); }
+
+@media (max-width: 1100px) {
+  .main-nav { display: none; }
+}
+@media (max-width: 600px) {
+  .header-inner { padding: 0 12px; }
+  .profile-info { display: none; }
+}

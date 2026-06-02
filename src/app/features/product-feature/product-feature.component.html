@@ -1,0 +1,867 @@
+<div class="pf-main">
+
+  <!-- Welcome -->
+  <div class="welcome-row">
+    <div>
+      <h2 class="welcome-title">Product / Feature Control</h2>
+      <p class="welcome-sub">
+        Products · Inventory · Pricing · Flags · Visibility · A/B · Rollout — {{ today | date:'longDate' }}
+      </p>
+    </div>
+    <div class="welcome-actions">
+      <button class="btn-ghost" (click)="refreshAll()">Refresh</button>
+      @if (canWrite()) {
+        <button class="btn-primary" (click)="openAddProduct()">+ Add Product</button>
+      }
+    </div>
+  </div>
+
+  @if (error()) {
+    <div class="alert-item alert-critical">
+      <h4 class="alert-title">Couldn't load product / feature data</h4>
+      <p class="alert-msg">{{ error() }}</p>
+    </div>
+  }
+
+  <!-- ── Stats ── -->
+  <div class="stats-grid">
+    @for (s of cards(); track s.label) {
+      <div class="stat-card">
+        <div class="sc-left">
+          <p class="sc-label">{{ s.label }}</p>
+          <h3 class="sc-value">{{ s.value | number }}</h3>
+          <p class="sc-sub">{{ s.sub }}</p>
+        </div>
+        <div class="sc-icon" [style.background]="s.iconBg" [style.color]="s.iconColor">
+          <svg class="icon-md" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>
+          </svg>
+        </div>
+      </div>
+    } @empty {
+      <div class="stat-card sc-loading">Loading summary…</div>
+    }
+  </div>
+
+  <!-- ── Tab Nav ── -->
+  <div class="tab-nav card-elevated">
+    @for (t of tabs; track t.key) {
+      <button class="tab-btn" [class.tab-active]="activeTab() === t.key" (click)="setTab(t.key)">
+        {{ t.label }}
+        @if (t.key === 'inventory' && lowStockProducts().length > 0) {
+          <span class="tab-badge badge-red">{{ lowStockProducts().length }}</span>
+        }
+      </button>
+    }
+  </div>
+
+  <!-- ════════════════ TAB: PRODUCTS ════════════════ -->
+  @if (activeTab() === 'products') {
+    <div class="tab-content">
+      <div class="products-grid">
+        @for (p of products(); track p.id) {
+          <div class="product-card" [class.product-inactive]="p.status === 'inactive'">
+            <div class="pc-header">
+              <div class="pc-avatar">{{ initial(p.name) }}</div>
+              <div class="pc-meta">
+                <h4 class="pc-name">{{ p.name }}</h4>
+                <span class="pc-category">{{ p.category }}</span>
+              </div>
+              <span class="product-status-pill" [ngClass]="statusClass(p.status)">
+                {{ p.status | titlecase }}
+              </span>
+            </div>
+
+            <p class="pc-desc">{{ p.description }}</p>
+
+            <div class="pc-price-row">
+              <div class="pc-price">
+                <span class="price-symbol">₹</span>
+                <span class="price-val">{{ p.price | number }}</span>
+                <span class="price-period">/mo</span>
+              </div>
+              <span class="pricing-type-pill" [ngClass]="pricingClass(p.pricingType)">
+                {{ p.pricingType | titlecase }}
+              </span>
+            </div>
+
+            <div class="pc-plans">
+              @for (pl of p.assignedPlans; track pl) {
+                <span class="plan-chip" [ngClass]="planChipClass(pl)">{{ pl }}</span>
+              }
+            </div>
+
+            @if (canWrite()) {
+              <div class="pc-actions">
+                <button class="icon-text-btn" (click)="toggleProductStatus(p)">
+                  {{ p.status === 'active' ? 'Disable' : 'Enable' }}
+                </button>
+                <button class="icon-text-btn" (click)="openEditProduct(p)">Edit</button>
+                <button class="icon-text-btn icon-text-btn-del" (click)="deleteProduct(p)">Delete</button>
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="card-elevated empty-note">No products configured yet.</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: INVENTORY ════════════════ -->
+  @if (activeTab() === 'inventory') {
+    <div class="tab-content">
+      <div class="note-banner">
+        Stock levels are admin-entered configuration, not a live warehouse feed.
+      </div>
+
+      @if (lowStockProducts().length > 0) {
+        <div class="low-stock-alert">
+          <svg class="icon-sm" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="color:#D97706;flex-shrink:0">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+          </svg>
+          <span><strong>{{ lowStockProducts().length }} products</strong> are at or below low-stock threshold.</span>
+        </div>
+      }
+
+      <div class="card-elevated table-card">
+        <div class="table-top-row">
+          <h4 class="section-title">Inventory Tracking</h4>
+          <span class="hist-count">{{ products().length }} products</span>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th><th>Category</th><th>Current Stock</th>
+                <th>Low Threshold</th><th>Stock Level</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of products(); track p.id) {
+                <tr [class.row-warning]="p.stock <= p.lowStockThreshold">
+                  <td>
+                    <div class="td-product">
+                      <div class="td-avatar">{{ initial(p.name) }}</div>
+                      <strong>{{ p.name }}</strong>
+                    </div>
+                  </td>
+                  <td>{{ p.category }}</td>
+                  <td class="td-mono">{{ p.stock }}</td>
+                  <td class="td-mono">{{ p.lowStockThreshold }}</td>
+                  <td style="min-width:160px">
+                    <div class="stock-bar-wrap">
+                      <div class="stock-bar-bg">
+                        <div class="stock-bar-fill"
+                             [style.width.%]="Math.min(100, (p.stock / (p.lowStockThreshold * 5)) * 100)"
+                             [style.background]="stockBarColor(p)"></div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    @if (p.stock <= p.lowStockThreshold) {
+                      <span class="stock-badge stock-low">Low Stock</span>
+                    } @else {
+                      <span class="stock-badge stock-ok">OK</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="empty-cell">No products to track.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: DYNAMIC PRICING ════════════════ -->
+  @if (activeTab() === 'pricing') {
+    <div class="tab-content">
+      <div class="pricing-layout">
+        <div class="card-elevated table-card">
+          <div class="table-top-row">
+            <h4 class="section-title">Dynamic Pricing Rules</h4>
+            <div class="ttr-right">
+              <span class="hist-count">{{ pricingRules().length }} rules</span>
+              @if (canWrite()) {
+                <button class="btn-primary btn-sm" (click)="openAddRule()">+ Add Rule</button>
+              }
+            </div>
+          </div>
+          <div class="pricing-list">
+            @for (r of pricingRules(); track r.id) {
+              <div class="pricing-card" [class.pricing-inactive]="!r.active">
+                <div class="prr-header">
+                  <div class="prr-name-group">
+                    <h5 class="prr-product">{{ r.product }}</h5>
+                    <span class="prr-rule-tag">{{ r.rule }}</span>
+                  </div>
+                  <div class="prr-actions">
+                    <div class="toggle-wrap" (click)="canWrite() && toggleRule(r)">
+                      <div class="toggle-track" [class.toggle-on]="r.active"><div class="toggle-thumb"></div></div>
+                      <span class="toggle-lbl">{{ r.active ? 'ON' : 'OFF' }}</span>
+                    </div>
+                    @if (canWrite()) {
+                      <button class="mini-btn" (click)="openEditRule(r)">Edit</button>
+                      <button class="mini-btn mini-del" (click)="deleteRule(r)">Delete</button>
+                    }
+                  </div>
+                </div>
+
+                <div class="prr-prices">
+                  <div class="prr-price-box">
+                    <span class="ppb-label">Base Price</span>
+                    <span class="ppb-val">₹{{ r.basePrice | number }}</span>
+                  </div>
+                  <div class="prr-arrow">→</div>
+                  <div class="prr-price-box prr-current">
+                    <span class="ppb-label">Current Price</span>
+                    <span class="ppb-val ppb-current">₹{{ r.currentPrice | number }}</span>
+                  </div>
+                  <div class="prr-arrow">→</div>
+                  <div class="prr-price-box">
+                    <span class="ppb-label">Max Price</span>
+                    <span class="ppb-val">₹{{ r.maxPrice | number }}</span>
+                  </div>
+                </div>
+
+                @if (r.trigger) {
+                  <div class="prr-trigger">
+                    <svg class="icon-xs" fill="none" stroke="#D97706" viewBox="0 0 24 24" style="flex-shrink:0">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                    <span>{{ r.trigger }}</span>
+                  </div>
+                }
+              </div>
+            } @empty {
+              <div class="empty-note">No pricing rules configured yet.</div>
+            }
+          </div>
+        </div>
+
+        <div class="card-elevated pricing-info-card">
+          <h4 class="section-title mb-16">Pricing Types</h4>
+          <div class="ptype-list">
+            <div class="ptype-row">
+              <span class="pricing-type-pill pt-fixed">Fixed</span>
+              <p class="ptype-desc">Static price — never changes regardless of usage</p>
+            </div>
+            <div class="ptype-row">
+              <span class="pricing-type-pill pt-dynamic">Dynamic</span>
+              <p class="ptype-desc">Price intended to adjust based on usage metrics</p>
+            </div>
+            <div class="ptype-row">
+              <span class="pricing-type-pill pt-tiered">Tiered</span>
+              <p class="ptype-desc">Different price bands based on volume or plan tier</p>
+            </div>
+          </div>
+          <div class="pricing-note">
+            <p>Pricing rules are stored configuration. The current price shown is the
+              admin-set value — the KOS runtime does not auto-recompute it.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: FEATURE FLAGS ════════════════ -->
+  @if (activeTab() === 'flags') {
+    <div class="tab-content">
+      <div class="note-banner">
+        Feature flags are a management layer: persisted as records, but the KOS runtime
+        does not currently read them to gate features (same caveat as RBAC enforcement).
+      </div>
+
+      <div class="flag-toolbar">
+        <div class="flag-filter-row card-elevated">
+          @for (c of flagCategories; track c) {
+            <button class="filter-chip" [class.filter-chip-active]="activeFlagCategory() === c"
+                    (click)="activeFlagCategory.set(c)">{{ c }}</button>
+          }
+        </div>
+        @if (canWrite()) {
+          <button class="btn-primary" (click)="openAddFlag()">+ Add Flag</button>
+        }
+      </div>
+
+      <div class="flags-grid">
+        @for (f of filteredFlags(); track f.id) {
+          <div class="flag-card" [class.flag-enabled]="f.enabled" [class.flag-disabled]="!f.enabled">
+            <div class="fc-top">
+              <div class="fc-key-group">
+                <span class="fc-key">{{ f.key }}</span>
+                <span class="fc-category-chip">{{ f.category }}</span>
+              </div>
+              <div class="toggle-wrap" (click)="canWrite() && toggleFlag(f)">
+                <div class="toggle-track" [class.toggle-on]="f.enabled"><div class="toggle-thumb"></div></div>
+                <span class="toggle-lbl">{{ f.enabled ? 'ON' : 'OFF' }}</span>
+              </div>
+            </div>
+
+            <h4 class="fc-name">{{ f.name }}</h4>
+            <p class="fc-desc">{{ f.description }}</p>
+
+            <div class="fc-plans">
+              @for (pl of allPlans(); track pl) {
+                <span class="fc-plan-chip" [class.fc-plan-on]="f.visibleToPlans.includes(pl)"
+                      (click)="toggleVisibility(f, pl)">{{ pl }}</span>
+              }
+            </div>
+
+            <div class="fc-footer">
+              <span class="fc-modified">Modified {{ f.lastModified }}</span>
+              @if (canWrite()) {
+                <span class="fc-actions">
+                  <button class="mini-btn" (click)="openEditFlag(f)">Edit</button>
+                  <button class="mini-btn mini-del" (click)="deleteFlag(f)">Delete</button>
+                </span>
+              }
+            </div>
+          </div>
+        } @empty {
+          <div class="empty-note">No feature flags in this category.</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: VISIBILITY ════════════════ -->
+  @if (activeTab() === 'visibility') {
+    <div class="tab-content">
+      <div class="card-elevated table-card">
+        <div class="table-top-row">
+          <h4 class="section-title">Feature Visibility per Plan</h4>
+          <p class="table-sub">Click cells to toggle visibility per plan</p>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Feature</th><th>Category</th>
+                @for (pl of allPlans(); track pl) {
+                  <th class="th-plan"><span class="plan-header-chip" [ngClass]="planChipClass(pl)">{{ pl }}</span></th>
+                }
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (f of featureFlags(); track f.id) {
+                <tr>
+                  <td>
+                    <div><strong>{{ f.name }}</strong><p class="td-key">{{ f.key }}</p></div>
+                  </td>
+                  <td><span class="fc-category-chip">{{ f.category }}</span></td>
+                  @for (pl of allPlans(); track pl) {
+                    <td class="td-center">
+                      <button class="visibility-cell"
+                              [class.vis-on]="f.visibleToPlans.includes(pl)"
+                              [class.vis-off]="!f.visibleToPlans.includes(pl)"
+                              [disabled]="!canWrite()"
+                              (click)="toggleVisibility(f, pl)">
+                        {{ f.visibleToPlans.includes(pl) ? '✓' : '✕' }}
+                      </button>
+                    </td>
+                  }
+                  <td>
+                    <span class="flag-status-pill" [class.fsp-on]="f.enabled" [class.fsp-off]="!f.enabled">
+                      {{ f.enabled ? 'Enabled' : 'Disabled' }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="allPlans().length + 3" class="empty-cell">No feature flags configured.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: A/B TESTING ════════════════ -->
+  @if (activeTab() === 'abtesting') {
+    <div class="tab-content">
+      <div class="note-banner">
+        Conversion percentages and participant counts are manually recorded admin-entered
+        values — they are not auto-measured by the platform.
+      </div>
+
+      @if (canWrite()) {
+        <div class="section-actions">
+          <button class="btn-primary" (click)="openAddAb()">+ Add A/B Test</button>
+        </div>
+      }
+
+      <div class="ab-grid">
+        @for (t of abTests(); track t.id) {
+          <div class="ab-card">
+            <div class="ab-header">
+              <div class="ab-title-group">
+                <h4 class="ab-name">{{ t.name }}</h4>
+                <span class="ab-status-pill" [ngClass]="abStatusClass(t.status)">{{ t.status | titlecase }}</span>
+              </div>
+              @if (winnerVariant(t)) {
+                <div class="ab-winner-badge">Variant {{ winnerVariant(t) }} Won</div>
+              }
+            </div>
+
+            <p class="ab-hypothesis">{{ t.hypothesis }}</p>
+
+            <div class="ab-variants">
+              <div class="ab-variant" [class.ab-variant-winner]="t.status === 'completed' && winnerVariant(t) === 'A'">
+                <div class="abv-header">
+                  <span class="abv-label abv-a">A</span>
+                  <span class="abv-name">{{ t.variantA }}</span>
+                  <span class="abv-split">{{ 100 - t.splitPct }}%</span>
+                </div>
+                <div class="abv-bar-bg">
+                  <div class="abv-bar-fill abv-fill-a" [style.width.%]="t.conversionA"></div>
+                </div>
+                <span class="abv-conversion">{{ t.conversionA }}% conversion</span>
+              </div>
+
+              <div class="ab-vs">VS</div>
+
+              <div class="ab-variant" [class.ab-variant-winner]="t.status === 'completed' && winnerVariant(t) === 'B'">
+                <div class="abv-header">
+                  <span class="abv-label abv-b">B</span>
+                  <span class="abv-name">{{ t.variantB }}</span>
+                  <span class="abv-split">{{ t.splitPct }}%</span>
+                </div>
+                <div class="abv-bar-bg">
+                  <div class="abv-bar-fill abv-fill-b" [style.width.%]="t.conversionB"></div>
+                </div>
+                <span class="abv-conversion">{{ t.conversionB }}% conversion</span>
+              </div>
+            </div>
+
+            <div class="ab-footer">
+              <span class="ab-meta">{{ t.participantCount | number }} participants</span>
+              <span class="ab-meta">Started {{ t.startedAt }}</span>
+            </div>
+
+            @if (canWrite()) {
+              <div class="ab-actions">
+                @if (t.status !== 'running') {
+                  <button class="btn-ghost btn-sm" (click)="changeAbStatus(t, 'running')">Run</button>
+                }
+                @if (t.status === 'running') {
+                  <button class="btn-ghost btn-sm" (click)="changeAbStatus(t, 'paused')">Pause</button>
+                }
+                @if (t.status !== 'completed') {
+                  <button class="btn-ghost btn-sm" (click)="changeAbStatus(t, 'completed')">Complete</button>
+                }
+                <button class="mini-btn" (click)="openEditAb(t)">Edit</button>
+                <button class="mini-btn mini-del" (click)="deleteAb(t)">Delete</button>
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="empty-note">No A/B tests configured yet.</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- ════════════════ TAB: GRADUAL ROLLOUT ════════════════ -->
+  @if (activeTab() === 'rollout') {
+    <div class="tab-content">
+      <div class="note-banner">
+        Rollouts are a management layer: persisted as records, but the KOS runtime does not
+        currently read them to gate features. Affected-tenant counts are computed live from
+        real subscriptions when the target tiers map to real plans; otherwise the stored value is shown.
+      </div>
+
+      @if (canWrite()) {
+        <div class="section-actions">
+          <button class="btn-primary" (click)="openAddRollout()">+ Add Rollout</button>
+        </div>
+      }
+
+      <div class="rollout-list">
+        @for (r of rollouts(); track r.id) {
+          <div class="rollout-card">
+            <div class="ro-header">
+              <div class="ro-info">
+                <h4 class="ro-name">{{ r.featureName }}</h4>
+                <p class="ro-desc">{{ r.description }}</p>
+              </div>
+              <div class="ro-badges">
+                <span class="rollout-stage-pill" [ngClass]="rolloutStageClass(r.stage)">{{ r.stage | titlecase }}</span>
+              </div>
+            </div>
+
+            <div class="ro-bar-section">
+              <div class="ro-bar-labels">
+                <span class="ro-bar-label">Rollout Progress</span>
+                <span class="ro-bar-pct" [style.color]="rolloutBarColor(r.rolloutPct)">{{ r.rolloutPct }}%</span>
+              </div>
+              <div class="ro-bar-bg">
+                <div class="ro-bar-fill" [style.width.%]="r.rolloutPct" [style.background]="rolloutBarColor(r.rolloutPct)"></div>
+              </div>
+              <div class="ro-markers">
+                @for (m of [0,10,25,50,75,100]; track m) {
+                  <span class="ro-marker" [style.left.%]="m">{{ m }}%</span>
+                }
+              </div>
+            </div>
+
+            <div class="ro-meta-row">
+              <div class="ro-plans">
+                @for (pl of r.targetPlans; track pl) {
+                  <span class="plan-chip" [ngClass]="planChipClass(pl)">{{ pl }}</span>
+                }
+              </div>
+              <span class="ro-tenants">
+                {{ r.affectedTenants | number }} tenants affected
+                <span class="ro-tenants-src">{{ r.affectedTenantsComputed ? '(computed)' : '(stored)' }}</span>
+              </span>
+            </div>
+
+            <div class="ro-dates">
+              <span>Started: {{ r.startedAt || '—' }}</span>
+              @if (r.completedAt) { <span>Completed: {{ r.completedAt }}</span> }
+            </div>
+
+            @if (canWrite()) {
+              @if (r.stage !== 'full') {
+                <div class="ro-actions">
+                  <button class="btn-ghost btn-sm" (click)="pauseRollout(r)">
+                    {{ r.stage === 'paused' ? 'Resume' : 'Pause' }}
+                  </button>
+                  @if (r.stage !== 'paused') {
+                    <button class="btn-primary btn-sm" (click)="increaseRollout(r, 10)">+10% Rollout</button>
+                    <button class="btn-primary btn-sm" (click)="increaseRollout(r, 100 - r.rolloutPct)">Full Rollout (100%)</button>
+                  }
+                  <button class="mini-btn" (click)="openEditRollout(r)">Edit</button>
+                  <button class="mini-btn mini-del" (click)="deleteRollout(r)">Delete</button>
+                </div>
+              } @else {
+                <div class="ro-complete-row">
+                  <div class="ro-complete-msg">Feature fully rolled out to all {{ r.affectedTenants | number }} tenants</div>
+                  <button class="mini-btn mini-del" (click)="deleteRollout(r)">Delete</button>
+                </div>
+              }
+            }
+          </div>
+        } @empty {
+          <div class="empty-note">No rollouts configured yet.</div>
+        }
+      </div>
+    </div>
+  }
+
+</div>
+
+<!-- ══════════════════ MODALS ══════════════════ -->
+@if (anyModalOpen()) {
+  <div class="modal-overlay" (click)="closeModals()"></div>
+}
+
+<!-- PRODUCT MODAL -->
+@if (showProductModal()) {
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>{{ editingProduct() ? 'Edit Product' : 'Add New Product' }}</h3>
+      <button class="close-btn" (click)="closeModals()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Product Name</label>
+          <input type="text" class="form-input" [(ngModel)]="productForm.name" placeholder="e.g. POS Terminal"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-select" [(ngModel)]="productForm.category">
+            @for (c of categories; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" rows="2" [(ngModel)]="productForm.description" placeholder="Short product description…"></textarea>
+      </div>
+
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Price (₹/mo)</label>
+          <input type="number" class="form-input" [(ngModel)]="productForm.price" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Pricing Type</label>
+          <select class="form-select" [(ngModel)]="productForm.pricingType">
+            <option value="fixed">Fixed</option>
+            <option value="dynamic">Dynamic</option>
+            <option value="tiered">Tiered</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" [(ngModel)]="productForm.status">
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+            <option value="archived">Archived</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Stock</label>
+          <input type="number" class="form-input" [(ngModel)]="productForm.stock" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Low Stock Threshold</label>
+          <input type="number" class="form-input" [(ngModel)]="productForm.lowStockThreshold" min="0"/>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Assign to Plans</label>
+        <div class="plan-selector">
+          @for (pl of allPlans(); track pl) {
+            <button class="plan-select-btn" [class.plan-select-on]="isProductPlanSelected(pl)" (click)="toggleProductPlan(pl)">{{ pl }}</button>
+          }
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" (click)="closeModals()">Cancel</button>
+      <button class="btn-primary" [disabled]="!productForm.name" (click)="saveProduct()">
+        {{ editingProduct() ? 'Save Changes' : 'Add Product' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- PRICING RULE MODAL -->
+@if (showRuleModal()) {
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>{{ editingRule() ? 'Edit Pricing Rule' : 'Add Pricing Rule' }}</h3>
+      <button class="close-btn" (click)="closeModals()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Product</label>
+          <input type="text" class="form-input" [(ngModel)]="ruleForm.product" placeholder="e.g. Analytics Pro"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rule Name</label>
+          <input type="text" class="form-input" [(ngModel)]="ruleForm.rule" placeholder="e.g. Usage-based scaling"/>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Base Price (₹)</label>
+          <input type="number" class="form-input" [(ngModel)]="ruleForm.basePrice" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Current Price (₹)</label>
+          <input type="number" class="form-input" [(ngModel)]="ruleForm.currentPrice" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Max Price (₹)</label>
+          <input type="number" class="form-input" [(ngModel)]="ruleForm.maxPrice" min="0"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Trigger</label>
+        <input type="text" class="form-input" [(ngModel)]="ruleForm.trigger" placeholder="e.g. API calls > 50k/month"/>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" [(ngModel)]="ruleForm.active"/> Active
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" (click)="closeModals()">Cancel</button>
+      <button class="btn-primary" [disabled]="!ruleForm.product || !ruleForm.rule" (click)="saveRule()">
+        {{ editingRule() ? 'Save Changes' : 'Add Rule' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- FEATURE FLAG MODAL -->
+@if (showFlagModal()) {
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>{{ editingFlag() ? 'Edit Feature Flag' : 'Add Feature Flag' }}</h3>
+      <button class="close-btn" (click)="closeModals()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Key</label>
+          <input type="text" class="form-input" [(ngModel)]="flagForm.key" placeholder="e.g. whatsapp_notifications"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Category</label>
+          <select class="form-select" [(ngModel)]="flagForm.category">
+            @for (c of allFlagCategories; track c) { <option [value]="c">{{ c }}</option> }
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Name</label>
+        <input type="text" class="form-input" [(ngModel)]="flagForm.name" placeholder="e.g. WhatsApp Notifications"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" rows="2" [(ngModel)]="flagForm.description"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Visible to Plans</label>
+        <div class="plan-selector">
+          @for (pl of allPlans(); track pl) {
+            <button class="plan-select-btn" [class.plan-select-on]="isFlagFormPlanSelected(pl)" (click)="toggleFlagFormPlan(pl)">{{ pl }}</button>
+          }
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" [(ngModel)]="flagForm.enabled"/> Enabled
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" (click)="closeModals()">Cancel</button>
+      <button class="btn-primary" [disabled]="!flagForm.key || !flagForm.name" (click)="saveFlag()">
+        {{ editingFlag() ? 'Save Changes' : 'Add Flag' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- A/B TEST MODAL -->
+@if (showAbModal()) {
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>{{ editingAb() ? 'Edit A/B Test' : 'Add A/B Test' }}</h3>
+      <button class="close-btn" (click)="closeModals()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Test Name</label>
+        <input type="text" class="form-input" [(ngModel)]="abForm.name" placeholder="e.g. Checkout Button Colour"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hypothesis</label>
+        <textarea class="form-textarea" rows="2" [(ngModel)]="abForm.hypothesis"></textarea>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Variant A</label>
+          <input type="text" class="form-input" [(ngModel)]="abForm.variantA"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Variant B</label>
+          <input type="text" class="form-input" [(ngModel)]="abForm.variantB"/>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Split % (B)</label>
+          <input type="number" class="form-input" [(ngModel)]="abForm.splitPct" min="0" max="100"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" [(ngModel)]="abForm.status">
+            <option value="running">Running</option>
+            <option value="paused">Paused</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Started At</label>
+          <input type="date" class="form-input" [(ngModel)]="abForm.startedAt"/>
+        </div>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Conversion A (%)</label>
+          <input type="number" class="form-input" [(ngModel)]="abForm.conversionA" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Conversion B (%)</label>
+          <input type="number" class="form-input" [(ngModel)]="abForm.conversionB" min="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Participants</label>
+          <input type="number" class="form-input" [(ngModel)]="abForm.participantCount" min="0"/>
+        </div>
+      </div>
+      <p class="form-hint">Conversions and participants are manually recorded, not auto-tracked.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" (click)="closeModals()">Cancel</button>
+      <button class="btn-primary" [disabled]="!abForm.name" (click)="saveAb()">
+        {{ editingAb() ? 'Save Changes' : 'Add Test' }}
+      </button>
+    </div>
+  </div>
+}
+
+<!-- ROLLOUT MODAL -->
+@if (showRolloutModal()) {
+  <div class="modal-box">
+    <div class="modal-hdr">
+      <h3>{{ editingRollout() ? 'Edit Rollout' : 'Add Rollout' }}</h3>
+      <button class="close-btn" (click)="closeModals()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Feature Name</label>
+        <input type="text" class="form-input" [(ngModel)]="rolloutForm.featureName" placeholder="e.g. AI Smart Suggestions"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" rows="2" [(ngModel)]="rolloutForm.description"></textarea>
+      </div>
+      <div class="form-grid-3">
+        <div class="form-group">
+          <label class="form-label">Stage</label>
+          <select class="form-select" [(ngModel)]="rolloutForm.stage">
+            <option value="draft">Draft</option>
+            <option value="rolling">Rolling</option>
+            <option value="full">Full</option>
+            <option value="paused">Paused</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Rollout %</label>
+          <input type="number" class="form-input" [(ngModel)]="rolloutForm.rolloutPct" min="0" max="100"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Started At</label>
+          <input type="date" class="form-input" [(ngModel)]="rolloutForm.startedAt"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Target Plans</label>
+        <div class="plan-selector">
+          @for (pl of allPlans(); track pl) {
+            <button class="plan-select-btn" [class.plan-select-on]="isRolloutPlanSelected(pl)" (click)="toggleRolloutPlan(pl)">{{ pl }}</button>
+          }
+        </div>
+      </div>
+      <p class="form-hint">Affected tenants are computed from real subscriptions on the target plans.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-ghost" (click)="closeModals()">Cancel</button>
+      <button class="btn-primary" [disabled]="!rolloutForm.featureName" (click)="saveRollout()">
+        {{ editingRollout() ? 'Save Changes' : 'Add Rollout' }}
+      </button>
+    </div>
+  </div>
+}

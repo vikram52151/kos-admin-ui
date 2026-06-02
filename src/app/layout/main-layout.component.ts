@@ -1,27 +1,16 @@
-import { Component, inject } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
-import { MatListModule } from '@angular/material/list';
-import { MatSidenavModule } from '@angular/material/sidenav';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatButtonModule } from '@angular/material/button';
-import { MatMenuModule } from '@angular/material/menu';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AdminAuthService } from '../core/auth/admin-auth.service';
 
 interface NavItem {
   label: string;
-  icon: string;
   route: string;
   superAdminOnly?: boolean;
 }
 
 @Component({
   selector: 'app-main-layout',
-  imports: [
-    RouterOutlet, RouterLink, RouterLinkActive,
-    MatSidenavModule, MatToolbarModule, MatListModule,
-    MatIconModule, MatButtonModule, MatMenuModule
-  ],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive],
   templateUrl: './main-layout.component.html',
   styleUrl: './main-layout.component.scss'
 })
@@ -29,29 +18,55 @@ export class MainLayoutComponent {
   readonly auth = inject(AdminAuthService);
   private readonly router = inject(Router);
 
+  readonly menuOpen = signal(false);
+  readonly year = new Date().getFullYear();
+
   readonly nav: NavItem[] = [
-    { label: 'Dashboard', icon: 'dashboard', route: '/dashboard' },
-    { label: 'Tenants', icon: 'storefront', route: '/tenants' },
-    { label: 'Users', icon: 'people', route: '/users' },
-    { label: 'Plans', icon: 'card_membership', route: '/plans' },
-    { label: 'Subscriptions', icon: 'subscriptions', route: '/subscriptions' },
-    { label: 'Employees', icon: 'badge', route: '/employees' },
-    { label: 'Leaves', icon: 'event_busy', route: '/leaves' },
-    { label: 'Payroll', icon: 'payments', route: '/payroll' },
-    { label: 'Audit log', icon: 'history', route: '/audit' },
-    { label: 'Admin users', icon: 'admin_panel_settings', route: '/admin-users', superAdminOnly: true }
+    { label: 'Dashboard', route: '/dashboard' },
+    { label: 'User & Tenant Mgmt', route: '/user-tenant-management' },
+    { label: 'Subscription & Revenue', route: '/subscription-revenue' },
+    { label: 'RBAC', route: '/rbac', superAdminOnly: true },
+    { label: 'Security', route: '/security-compliance', superAdminOnly: true },
+    { label: 'Notifications', route: '/notifications' },
+    { label: 'Products & Features', route: '/product-feature' },
+    { label: 'Configuration', route: '/configuration', superAdminOnly: true },
+    { label: 'AI Control', route: '/ai-smart-control' },
+    { label: 'Employees', route: '/employees' },
+    { label: 'Leaves', route: '/leaves' },
+    { label: 'Payroll', route: '/payroll' },
+    { label: 'Audit', route: '/audit' },
+    { label: 'Admin Users', route: '/admin-users', superAdminOnly: true }
   ];
 
-  visibleNav(): NavItem[] {
+  readonly visibleNav = computed(() => {
     const isSuper = this.auth.user()?.role === 'SUPER_ADMIN';
     return this.nav.filter(n => !n.superAdminOnly || isSuper);
+  });
+
+  readonly initials = computed(() => {
+    const u = this.auth.user();
+    const src = (u?.name || u?.email || '?').trim();
+    const parts = src.split(/[\s@.]+/).filter(Boolean);
+    const a = parts[0]?.[0] ?? '?';
+    const b = parts.length > 1 ? parts[1][0] : '';
+    return (a + b).toUpperCase();
+  });
+
+  toggleMenu() {
+    this.menuOpen.update(v => !v);
   }
 
-  logout() {
-    this.auth.logout();
+  closeMenu() {
+    this.menuOpen.set(false);
   }
 
   changePassword() {
+    this.closeMenu();
     this.router.navigate(['/change-password']);
+  }
+
+  logout() {
+    this.closeMenu();
+    this.auth.logout();
   }
 }
