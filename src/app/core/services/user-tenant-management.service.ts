@@ -35,6 +35,7 @@ export class UserTenantManagementService {
     search?: string;
     status?: string;
     plan?: string;
+    subscriptionStatus?: string;
     page?: number;
     size?: number;
   } = {}): Observable<Page<UtmTenant>> {
@@ -42,6 +43,9 @@ export class UserTenantManagementService {
     if (opts.search) params = params.set('search', opts.search);
     if (opts.status && opts.status !== 'ALL') params = params.set('status', opts.status);
     if (opts.plan && opts.plan !== 'ALL') params = params.set('plan', opts.plan);
+    if (opts.subscriptionStatus && opts.subscriptionStatus !== 'ALL') {
+      params = params.set('subscriptionStatus', opts.subscriptionStatus);
+    }
     params = params.set('page', String(opts.page ?? 0));
     params = params.set('size', String(opts.size ?? 50));
 
@@ -139,10 +143,12 @@ function normaliseTenant(t: any): UtmTenant {
     restaurantId: id,
     restaurantName: t?.name ?? t?.restaurantName ?? null,
     plan: t?.plan ?? null,
+    subscriptionStatus: t?.subscriptionStatus ?? t?.planStatus ?? null,
     status: normaliseStatus(t?.status),
     role: (t?.role ?? null) as KosUserRole | null,
     joinDate: t?.planStartDate ?? t?.joinDate ?? null,
-    lastActive: t?.suspendedAt ?? t?.lastActive ?? null,
+    // Prefer the real last-activity (newest order); fall back to suspendedAt only if absent.
+    lastActive: t?.lastActive ?? t?.suspendedAt ?? null,
     activityLevel: act.level,
     suspiciousFlags: act.flags,
   };

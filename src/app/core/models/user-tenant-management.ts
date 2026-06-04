@@ -15,6 +15,8 @@
 export type UtmTenantStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING' | 'DELETED';
 export type UtmPlan = 'STARTER' | 'GROWTH' | 'PRO' | 'ENTERPRISE' | string;
 export type UtmActivityLevel = 'normal' | 'suspicious' | 'blocked';
+/** Subscription lifecycle (mirrors backend Subscription.SubscriptionStatus). */
+export type UtmSubStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | string;
 
 /** Real KOS user roles (matches backend domain enum UserRole — ordinal, 6 values). */
 export type KosUserRole =
@@ -37,6 +39,8 @@ export interface UtmTenant {
   restaurantId: number | null;
   restaurantName: string | null;
   plan: UtmPlan | null;
+  /** Subscription lifecycle of the tenant's active/trial plan — drives the Trial/Active badge. */
+  subscriptionStatus: UtmSubStatus | null;
   status: UtmTenantStatus;
   role: KosUserRole | null;
   joinDate: string | null;

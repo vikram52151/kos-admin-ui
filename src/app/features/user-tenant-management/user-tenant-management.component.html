@@ -131,7 +131,14 @@
                   </div>
                 </td>
                 <td>
-                  <span class="plan-badge" [ngClass]="getPlanClass(t.plan)">{{ t.plan || 'N/A' }}</span>
+                  <div class="plan-cell">
+                    <span class="plan-badge" [ngClass]="getPlanClass(t.plan)">{{ t.plan || 'N/A' }}</span>
+                    @if (t.subscriptionStatus) {
+                      <span class="sub-badge" [ngClass]="getSubStatusClass(t.subscriptionStatus)">
+                        {{ t.subscriptionStatus | titlecase }}
+                      </span>
+                    }
+                  </div>
                 </td>
                 <td><span class="role-tag">{{ t.role || '—' }}</span></td>
                 <td>

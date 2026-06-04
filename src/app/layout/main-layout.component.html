@@ -1,33 +1,59 @@
-<div class="shell">
+<div class="shell" [class.collapsed]="collapsed()" [class.mobile-open]="mobileOpen()">
 
-  <header class="dash-header">
-    <div class="header-inner">
+  <!-- ══ SIDEBAR ══ -->
+  <aside class="sidebar">
+    <a class="logo-group" routerLink="/dashboard" (click)="closeMobile()">
+      <svg class="logo-icon" viewBox="0 0 40 40" fill="none">
+        <rect width="40" height="40" rx="8" fill="url(#logoGrad)"/>
+        <path d="M12 20L18 26L28 14" stroke="white" stroke-width="3"
+              stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40">
+            <stop offset="0%" stop-color="#2563EB"/>
+            <stop offset="100%" stop-color="#1D4ED8"/>
+          </linearGradient>
+        </defs>
+      </svg>
+      <div class="logo-text">
+        <h1 class="logo-title">Control Panel</h1>
+        <p class="logo-subtitle">Tech2Kitchen Admin</p>
+      </div>
+    </a>
 
-      <a class="logo-group" routerLink="/dashboard">
-        <svg class="logo-icon" viewBox="0 0 40 40" fill="none">
-          <rect width="40" height="40" rx="8" fill="url(#logoGrad)"/>
-          <path d="M12 20L18 26L28 14" stroke="white" stroke-width="3"
-                stroke-linecap="round" stroke-linejoin="round"/>
-          <defs>
-            <linearGradient id="logoGrad" x1="0" y1="0" x2="40" y2="40">
-              <stop offset="0%" stop-color="#2563EB"/>
-              <stop offset="100%" stop-color="#1D4ED8"/>
-            </linearGradient>
-          </defs>
-        </svg>
-        <div>
-          <h1 class="logo-title">Control Panel</h1>
-          <p class="logo-subtitle">Tech2Kitchen Admin</p>
+    <nav class="side-nav">
+      @for (group of visibleGroups(); track group.heading) {
+        <div class="nav-group">
+          <p class="nav-heading">{{ group.heading }}</p>
+          @for (item of group.items; track item.route) {
+            <a class="nav-link" [routerLink]="item.route" routerLinkActive="nav-active"
+               [title]="item.label" (click)="closeMobile()">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path [attr.d]="item.icon"/>
+              </svg>
+              <span class="nav-label">{{ item.label }}</span>
+            </a>
+          }
         </div>
-      </a>
+      }
+    </nav>
+  </aside>
 
-      <nav class="main-nav">
-        @for (item of visibleNav(); track item.route) {
-          <a class="nav-link" [routerLink]="item.route" routerLinkActive="nav-active">
-            {{ item.label }}
-          </a>
-        }
-      </nav>
+  <!-- Backdrop for the mobile drawer -->
+  <div class="sidebar-backdrop" (click)="closeMobile()"></div>
+
+  <!-- ══ MAIN COLUMN ══ -->
+  <div class="main-col">
+
+    <header class="topbar">
+      <button class="icon-btn" (click)="toggleSidebar()" aria-label="Toggle navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h18 M3 6h18 M3 18h18"/>
+        </svg>
+      </button>
+
+      <h2 class="page-title">{{ pageTitle() }}</h2>
 
       @if (auth.user(); as u) {
         <div class="user-area">
@@ -52,22 +78,22 @@
           }
         </div>
       }
+    </header>
 
-    </div>
-  </header>
+    <main class="shell-content">
+      <router-outlet />
+    </main>
 
-  <main class="shell-content">
-    <router-outlet />
-  </main>
-
-  <footer class="dash-footer">
-    <div class="footer-inner">
-      <p class="footer-copy">© {{ year }} Tech2Kitchen. All rights reserved.</p>
-      <div class="footer-links">
-        <a class="footer-link" routerLink="/dashboard">Dashboard</a>
-        <a class="footer-link" routerLink="/audit">Audit log</a>
+    <footer class="dash-footer">
+      <div class="footer-inner">
+        <p class="footer-copy">© {{ year }} Tech2Kitchen. All rights reserved.</p>
+        <div class="footer-links">
+          <a class="footer-link" routerLink="/dashboard">Dashboard</a>
+          <a class="footer-link" routerLink="/audit">Audit log</a>
+        </div>
       </div>
-    </div>
-  </footer>
+    </footer>
+
+  </div>
 
 </div>

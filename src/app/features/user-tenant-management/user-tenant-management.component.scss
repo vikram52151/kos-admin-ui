@@ -14,6 +14,8 @@
   display: flex;
   flex-direction: column;
   gap: 24px;
+  /* Match the standard page padding used by every other section (dashboard, rbac, …). */
+  padding: 28px 24px;
 }
 
 /* ── Heading ─────────────────────────────────────── */
@@ -48,7 +50,9 @@
 /* ── Stats grid ──────────────────────────────────── */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  /* auto-fit so the 5 (or 6 with Suspicious) cards always stretch to fill the
+     full width — no leftover empty column on the right. */
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px;
 }
 .stat-card {
@@ -95,8 +99,9 @@
 .warn-glyph { color: #e11d48; font-weight: 700; }
 
 /* ── Filters ─────────────────────────────────────── */
-.filters-bar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
-.search-box { position: relative; display: flex; align-items: center; flex: 1; min-width: 260px; }
+.filters-bar { display: flex; align-items: center; gap: 14px 20px; flex-wrap: wrap; }
+/* Search takes its own full-width row; filter groups line up neatly on the next row. */
+.search-box { position: relative; display: flex; align-items: center; flex: 1 1 100%; min-width: 260px; }
 .search-input {
   width: 100%;
   padding: 8px 32px 8px 14px;
@@ -118,12 +123,16 @@
   cursor: pointer;
 }
 .filter-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+/* Subtle divider + spacing so the Plan group reads as separate from Status. */
+.filter-chips + .filter-chips { padding-left: 20px; border-left: 1px solid #e2e8f0; }
 .filter-label {
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   color: #64748b;
   text-transform: uppercase;
+  letter-spacing: 0.4px;
   white-space: nowrap;
+  margin-right: 2px;
 }
 .chip-btn {
   padding: 4px 10px;
@@ -138,7 +147,9 @@
 }
 .chip-btn:hover { background: #eff6ff; border-color: #bfdbfe; color: #2563eb; }
 .chip-active { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
-.result-count { font-size: 12px; font-weight: 600; color: #64748b; margin-left: auto; white-space: nowrap; }
+/* Push the tenant count to the far right of the filter row. */
+.filter-result { margin-left: auto; }
+.result-count { font-size: 12px; font-weight: 600; color: #64748b; white-space: nowrap; }
 
 /* ── Table ───────────────────────────────────────── */
 .table-card { padding: 0; overflow: hidden; }
@@ -200,6 +211,30 @@
 .plan-growth { background: #ecfdf5; color: #065f46; }
 .plan-pro { background: #eff6ff; color: #1d4ed8; }
 .plan-enterprise { background: #f5f3ff; color: #5b21b6; }
+
+/* Plan + subscription-status stacked in one cell */
+.plan-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+.sub-badge::before {
+  content: '';
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sub-trial   { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.sub-active  { background: #f0fdf4; color: #15803d; border-color: #bbf7d0; }
+.sub-expired { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
 
 .role-tag {
   display: inline-block;

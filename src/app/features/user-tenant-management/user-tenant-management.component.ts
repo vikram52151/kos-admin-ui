@@ -44,8 +44,9 @@ export class UserTenantManagementComponent implements OnInit {
   searchQuery = '';
   activeStatusFilter = 'ALL';
   activePlanFilter = 'ALL';
-  // Tenant status is ACTIVE/SUSPENDED only (TenantStatus enum); no PENDING/DELETED at tenant level.
-  readonly statusFilters = ['ALL', 'ACTIVE', 'SUSPENDED'];
+  // Tenant status is ACTIVE/SUSPENDED (TenantStatus enum). TRIAL is a *subscription*
+  // status, surfaced here as a one-click filter alongside the tenant statuses.
+  readonly statusFilters = ['ALL', 'ACTIVE', 'TRIAL', 'SUSPENDED'];
   readonly planFilters = ['ALL', 'STARTER', 'GROWTH', 'PRO', 'ENTERPRISE'];
   // KOS UserRole has exactly these six values (ordinal enum) — no ADMIN.
   readonly roleOptions: KosUserRole[] = [
@@ -108,10 +109,13 @@ export class UserTenantManagementComponent implements OnInit {
   reload(): void {
     this.loading.set(true);
     this.error.set(null);
+    // "TRIAL" is a subscription status, not a tenant status — route it to the right param.
+    const isTrial = this.activeStatusFilter === 'TRIAL';
     this.svc
       .list({
         search: this.searchQuery.trim() || undefined,
-        status: this.activeStatusFilter,
+        status: isTrial ? 'ALL' : this.activeStatusFilter,
+        subscriptionStatus: isTrial ? 'TRIAL' : undefined,
         plan: this.activePlanFilter,
       })
       .subscribe({
@@ -327,6 +331,16 @@ export class UserTenantManagementComponent implements OnInit {
       ENTERPRISE: 'plan-enterprise',
     };
     return m[(plan || '').toUpperCase()] || 'plan-starter';
+  }
+
+  getSubStatusClass(sub: string | null): string {
+    const m: Record<string, string> = {
+      TRIAL: 'sub-trial',
+      ACTIVE: 'sub-active',
+      EXPIRED: 'sub-expired',
+      CANCELLED: 'sub-expired',
+    };
+    return m[(sub || '').toUpperCase()] || 'sub-active';
   }
 
   getActivityClass(level: string): string {
